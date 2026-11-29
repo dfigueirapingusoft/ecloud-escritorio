@@ -17,19 +17,36 @@ page 112 (
     region senha (
         name: Criar nova senha
         type: staticContent
-        source {
-            htmlCode:
-                ```html
-                <p class="ec-auth-subtitle">Escolha a nova senha: pelo menos 8 caracteres, com letras e números.</p>
-                ```
-        }
         layout {
             sequence: 10
             slot: contentBody
         }
         appearance {
             template: @/login
-            templateOptions: #DEFAULT#
+            templateOptions: [
+                #DEFAULT#
+                t-Login-region--headerHidden js-removeLandmark
+            ]
+        }
+    )
+
+    region marca (
+        name: Marca
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <div class="ec-auth-brand">
+                    <span class="ec-logo ec-logo--auth" role="img" aria-label="Ecloud - Escritório Cloud"></span>
+                    <h1 class="ec-auth-heading">Criar nova senha</h1>
+                    <p class="ec-auth-subtitle">Escolha a nova senha: pelo menos 8 caracteres, com letras e números.</p>
+                </div>
+                ```
+        }
+        layout {
+            sequence: 5
+            parentRegion: @senha
+            slot: regionBody
         }
     )
 

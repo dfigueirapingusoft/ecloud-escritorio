@@ -306,6 +306,16 @@ body,
     line-height: 1;
 }
 
+/* Título das páginas públicas de senha (111, 112, 113), abaixo do logotipo:
+   o cabeçalho do template de login fica escondido porque mostraria o ícone
+   padrão do tema (um quadrado azul) no lugar do logo. */
+.ec-auth-heading {
+    margin: 8px 0 0;
+    font-size: 1.375rem;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
 .ec-auth-subtitle {
     margin: 0;
     font-size: .875rem;
