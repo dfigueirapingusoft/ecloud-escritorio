@@ -77,6 +77,8 @@ METODO = {
     "c_path_nbs_lista": ("REGIME", "get"),
     "c_path_nbs_detalhe": ("REGIME", "get"),
     "c_path_midia_saude": ("MIDIA", "get"),
+    # link assinado de download da pasta privada (protocolos/)
+    "c_path_midia_links": ("MIDIA", "post"),
     # a chave do objeto vai depois da barra: confere o caminho com o parâmetro
     "c_path_midia_objetos": ("MIDIA", "put", "/objetos/{chave}"),
     "c_path_stone_pedidos": ("STONE", "post"),
@@ -179,6 +181,10 @@ PARAMS = [
     ("FOCUS", "/empresas", "get", "cnpj"),
     ("FOCUS", "/empresas", "get", "cpf"),
     ("FOCUS", "/empresas/{id}", "put", "dry_run"),
+    # link assinado da pasta privada (PKG_ECLOUD_PROTOCOLO_ARQUIVO)
+    ("MIDIA", "/objetos/{chave}", "get", "exp"),
+    ("MIDIA", "/objetos/{chave}", "get", "sig"),
+    ("MIDIA", "/objetos/{chave}", "get", "nome"),
 ]
 for servico, caminho, metodo, nome in PARAMS:
     op = OPENAPI[servico]["paths"].get(caminho, {}).get(metodo, {})
@@ -368,6 +374,11 @@ CAMPOS = [
 ] + [
     # Stone <- ErroStone (mensagem_erro)
     ("STONE", "ErroStone", c) for c in ["message", "errors"]
+] + [
+    # Worker de mídia -> LinkInput / <- LinkGerado (PKG_ECLOUD_PROTOCOLO_ARQUIVO.link_download)
+    ("MIDIA", "LinkInput", c) for c in ["chave", "nomeArquivo", "validadeSegundos"]
+] + [
+    ("MIDIA", "LinkGerado", c) for c in ["url", "expiraEm"]
 ] + [
     # Z-API -> EnviarTextoInput / <- EnviarTextoOutput, ErroZapi (PKG_ZAPI_API.enviar_texto)
     ("ZAPI", "EnviarTextoInput", c) for c in ["phone", "message"]

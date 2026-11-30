@@ -83,7 +83,20 @@ using (
     select 'NFSEN_CONSULTA_MINUTOS', '2', 'NUMERO',
            'Intervalo do job que consulta as NFS-e ainda em processamento (reserva do webhook)' from dual union all
     select 'NFSEN_CONSULTA_MAX', '30', 'NUMERO',
-           'Consultas automáticas por nota antes de desistir (depois só manual ou pelo aviso)' from dual
+           'Consultas automáticas por nota antes de desistir (depois só manual ou pelo aviso)' from dual union all
+    -- Protocolo (docs/10-protocolo.md)
+    select 'PROTOCOLO_TAMANHO_MAX_MB', '25', 'NUMERO',
+           'Tamanho máximo de cada arquivo do protocolo, em MiB (o Worker de mídia também limita: TAMANHO_MAXIMO_PROTOCOLO)' from dual union all
+    select 'PROTOCOLO_EXTENSOES', 'pdf,xml,jpg,jpeg,png,xlsx,xls,docx,doc,csv,txt,ofx,zip', 'TEXTO',
+           'Extensões aceitas nos arquivos do protocolo, minúsculas, separadas por vírgula' from dual union all
+    select 'PROTOCOLO_ARQUIVOS_POR_ENVIO', '10', 'NUMERO',
+           'Máximo de arquivos numa mensagem do protocolo' from dual union all
+    select 'PROTOCOLO_LINK_DIAS', '7', 'NUMERO',
+           'Validade do link mágico mandado ao cliente por e-mail/WhatsApp, em dias' from dual union all
+    select 'PROTOCOLO_REABERTURA_DIAS', '7', 'NUMERO',
+           'Dias depois do encerramento em que o cliente ainda pode reabrir o protocolo' from dual union all
+    select 'PROTOCOLO_APP_URL', null, 'URL',
+           'URL do app para os links dos avisos (ex.: https://<host>/ords/r/ecloud/ecloud), sem barra final' from dual
 ) o
 on (d.chave = o.chave)
 when not matched then

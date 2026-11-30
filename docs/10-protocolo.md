@@ -1,11 +1,14 @@
-# Módulo Protocolo (proposta da fase 1)
+# Módulo Protocolo
 
 Pedido do Daniel em 30/11/2026: protocolo aberto **pelo escritório ou pelo cliente**,
 com **envio e recebimento de arquivos** (Cloudflare R2) e **mensageria por e-mail e
 WhatsApp (Z-API)** em cada evento, da abertura ao encerramento.
 
-> Situação: **proposta para aprovação**. Nada de DDL foi escrito ainda. As decisões
-> marcadas com **[decidir]** estão no fim do documento.
+> Situação: **fase 1 entregue** (tabelas, VPD, link mágico no contexto, specs e contrato
+> do Worker), aguardando aprovação para a fase 2. Decisões do Daniel em 30/11/2026: acesso
+> do cliente por **portal com login e link mágico juntos**; os demais pontos seguem os
+> valores propostos (25 MiB, sem expurgo automático, reabertura em 7 dias, WhatsApp só
+> com aceite).
 
 ## 1. Visão geral
 
@@ -27,10 +30,11 @@ Navegador  ──GET /objetos/protocolos/...?exp=..&sig=..──> Worker (link a
   a Web Credential `MIDIA_UPLOAD_TOKEN` que já existe e o WhatsApp usa a Z-API do cadastro
   (`ZAPI_INSTANCIA`, `ZAPI_TOKEN_INSTANCIA` em `RTC_CONFIG`, `ZAPI_CLIENT_TOKEN` na Web Credential).
 
-## 2. Acesso do cliente (portal)
+## 2. Acesso do cliente (portal e link mágico)
 
-Hoje `CLIENTE` é só um cadastro, sem login. Para o cliente abrir protocolo e mandar
-arquivos ele precisa entrar no app. Proposta **[decidir]**:
+Hoje `CLIENTE` é só um cadastro, sem login. Decisão: **os dois acessos juntos**.
+
+### 2.1 Portal com login
 
 * **Usuário de portal** na própria tabela `USUARIO`: perfil novo `CLIENTE` e coluna
   `CLIENTE_ID` (FK composta com `ESCRITORIO_ID`, obrigatória só para esse perfil).
@@ -49,9 +53,28 @@ arquivos ele precisa entrar no app. Proposta **[decidir]**:
   tem o portal, "Trocar senha" e "Sair".
 * Usuário de portal **não conta** no limite de usuários do plano da assinatura.
 
-Alternativa mais leve (sem login): **link mágico** por protocolo enviado no e-mail/WhatsApp.
-Não recomendo como único acesso: o link vaza em encaminhamento e o cliente não consegue
-abrir protocolo novo nem ver o histórico.
+### 2.2 Link mágico
+
+Cada aviso para o cliente leva um link que abre **só aquele protocolo**, sem senha. Serve
+para o cliente que ainda não tem conta no portal e para responder rápido do celular.
+
+* **Preso a um protocolo e a um destinatário** (pessoa do portal ou o contato do
+  `CLIENTE`), em `PROTOCOLO_LINK`. Validade de `PROTOCOLO_LINK_DIAS` (7 dias); revogado no
+  cancelamento, no fim do prazo de reabertura e quando a pessoa do portal é desativada.
+* **Só o hash no banco**: o token (64 hex, `DBMS_CRYPTO.RANDOMBYTES(32)`) existe só na
+  mensagem; a tabela guarda o SHA-256 (`STANDARD_HASH`, sem depender de `DBMS_CRYPTO` no
+  contexto).
+* **Token sai da URL no primeiro clique**: a página pública 133 chama
+  `PKG_ECLOUD_CTX.usar_link`, que confere o token, liga o link à sessão do APEX
+  (`PROTOCOLO_LINK.APEX_SESSION_ID`) e define o contexto `MODO = LINK`
+  (`ESCRITORIO_ID`, `CLIENTE_ID`, `PROTOCOLO_ID`, `LINK_ID`). A página redireciona para a
+  134 sem o token; daí em diante `definir_contexto` acha a ligação pela sessão.
+* **Pode pouco**: ver a linha do tempo (sem notas internas), responder, anexar, baixar os
+  arquivos daquele protocolo, reabrir no prazo e avaliar. Não abre protocolo novo, não vê
+  outros protocolos nem contas. O VPD prende tudo ao `PROTOCOLO_ID` do contexto.
+* **Limite de tentativas**: token inválido, vencido ou revogado é contado por IP em
+  `PROTOCOLO_LINK_FALHA`; 10 falhas numa hora barram o IP por uma hora (-20197).
+* Para quem tem portal, a mensagem também diz "ou entre no portal".
 
 ## 3. Modelo de dados (novo script `db/01g_tabelas_protocolo.sql`)
 
@@ -64,16 +87,39 @@ Todas com `ESCRITORIO_ID` (default do contexto) e VPD em `db/02_vpd.sql`, com te
 | `PROTOCOLO` | o protocolo | `numero` (sequencial por escritório e ano: `2026/000123`), `cliente_id` (FK composta), `assunto_id`, `titulo`, `descricao`, `origem` (`ESCRITORIO`/`CLIENTE`), `aberto_por_id`, `responsavel_id`, `prioridade` (`BAIXA`/`NORMAL`/`ALTA`/`URGENTE`), `situacao`, `prazo_em`, `encerrado_em`, `encerrado_por_id`, `motivo_encerramento`, `avaliacao` (1 a 5, do cliente, opcional), `ultima_interacao_em` |
 | `PROTOCOLO_INTERACAO` | linha do tempo (tudo o que acontece) | `protocolo_id`, `tipo` (`ABERTURA`, `MENSAGEM`, `NOTA_INTERNA`, `ARQUIVO`, `SITUACAO`, `RESPONSAVEL`, `ENCERRAMENTO`, `REABERTURA`, `CANCELAMENTO`), `texto`, `situacao_de`/`situacao_para`, `visivel_cliente` (`S`/`N`), `autor_id`, `autor_lado` (`ESCRITORIO`/`CLIENTE`/`SISTEMA`), `criado_em` |
 | `PROTOCOLO_ARQUIVO` | arquivos trocados | `protocolo_id`, `interacao_id`, `nome_original`, `content_type`, `bytes`, `sha256`, `chave_r2` (`protocolos/<esc>/<protocolo>/<uuid>`, nunca o nome original), `lado` (quem enviou), `situacao` (`ARMAZENADO`, `REMOVIDO`), `removido_em`, `removido_por` |
+| `PROTOCOLO_NUMERACAO` | último número por escritório e ano (sem buracos) | `escritorio_id`, `ano`, `ultimo` |
+| `PROTOCOLO_LINK` | link mágico | `protocolo_id`, `usuario_id` (nulo = contato do cliente), `canal`, `destino`, `token_hash` (SHA-256), `expira_em`, `usos`, `ultimo_ip`, `apex_session_id`, `revogado_em` |
+| `PROTOCOLO_LINK_FALHA` | tentativas com link inválido (global, sem VPD) | `ip`, `criado_em` |
 | `PROTOCOLO_NOTIFICACAO` | fila de e-mail e WhatsApp | `protocolo_id`, `interacao_id`, `evento`, `canal` (`EMAIL`/`WHATSAPP`), `usuario_id` ou `destino` (e-mail em minúsculas / celular com 55), `situacao` (`PENDENTE`, `ENVIADO`, `ERRO`, `IGNORADO`), `tentativas`, `proxima_tentativa_em`, `erro`, `enviado_em`, `chamada_log_id` (Z-API) ou `mail_id` (APEX_MAIL) |
 
 Alterações em tabelas que existem:
 
 * `USUARIO`: perfil `CLIENTE`, colunas `CLIENTE_ID`, `CELULAR`, `NOTIFICAR_EMAIL` (`S`/`N`,
   padrão `S`), `NOTIFICAR_WHATSAPP` (`S`/`N`, padrão `N`: o WhatsApp exige o aceite da pessoa).
+* `CLIENTE`: `CELULAR`, `NOTIFICAR_EMAIL` e `NOTIFICAR_WHATSAPP`, para o cliente sem pessoa no
+  portal (recebe pelo contato do cadastro, com link mágico).
 * `RTC_CHAMADA_LOG`: referência `PROTOCOLO_ARQUIVO` (Worker) e `PROTOCOLO_NOTIFICACAO` (Z-API).
-* `RTC_CONFIG` (só o admin da plataforma edita): `PROTOCOLO_TAMANHO_MAX_MB` (padrão 25),
-  `PROTOCOLO_EXTENSOES` (padrão `pdf,xml,jpg,jpeg,png,xlsx,xls,docx,doc,csv,txt,ofx,zip`),
-  `PROTOCOLO_ARQUIVOS_POR_ENVIO` (padrão 10), `APP_URL` (base dos links nas mensagens).
+* `RTC_CONFIG` (só o admin da plataforma edita): `PROTOCOLO_TAMANHO_MAX_MB` (25),
+  `PROTOCOLO_EXTENSOES` (`pdf,xml,jpg,jpeg,png,xlsx,xls,docx,doc,csv,txt,ofx,zip`),
+  `PROTOCOLO_ARQUIVOS_POR_ENVIO` (10), `PROTOCOLO_LINK_DIAS` (7), `PROTOCOLO_REABERTURA_DIAS` (7)
+  e `PROTOCOLO_APP_URL` (base dos links nas mensagens: o job da fila roda fora do APEX e não
+  tem `APEX_PAGE.GET_URL`).
+
+### VPD
+
+| Quem | Tabelas atuais (clientes, simulações, NFS-e, rural, log...) | Tabelas do protocolo |
+|---|---|---|
+| Escritório | as do escritório (como hoje) | as do escritório, inclusive notas internas |
+| Perfil `CLIENTE` | `1=0`; exceções: a própria linha de `CLIENTE`, de `USUARIO` e de `ESCRITORIO`, e os depoimentos aprovados | protocolos do `CLIENTE_ID`; interações e arquivos com `VISIVEL_CLIENTE = 'S'`; assuntos visíveis e ativos |
+| Link mágico | `1=0`; exceções: a própria linha de `CLIENTE` e de `ESCRITORIO` | só o `PROTOCOLO_ID` do link, sem notas internas |
+| Sem contexto | `1=0` | `1=0` |
+
+`PROTOCOLO_NOTIFICACAO` tem duas políticas: o portal **insere** os avisos da própria ação
+(só de protocolo que ele vê), mas não lê nem altera a fila. Os triggers do 01g reforçam o
+VPD: o portal não muda perfil, cliente nem escritório da conta, não altera o cadastro do
+cliente nem os assuntos, só muda no protocolo a situação (para `EM_ANDAMENTO` ou
+`CANCELADO`), a avaliação e a última interação, e só remove os arquivos que ele mesmo
+enviou. A linha do tempo só cresce (UPDATE/DELETE só pelo sistema).
 
 ### Situações
 
@@ -153,9 +199,13 @@ Regras:
 | `PKG_ECLOUD_PROTOCOLO` | abrir, responder, nota interna, mudar situação, atribuir, encerrar, reabrir, cancelar, avaliar; numeração; regras de quem pode o quê |
 | `PKG_ECLOUD_PROTOCOLO_ARQUIVO` | anexar (PUT), link de download (POST /links), remover (DELETE), cota e extensões |
 | `PKG_ECLOUD_PROTOCOLO_NOTIF` | enfileirar por evento, processar a fila (job), montar e-mail e texto do WhatsApp, agrupamento, aviso de prazo |
-| `PKG_ECLOUD_PORTAL` | convidar pessoa do cliente, desativar, reenviar convite |
+| `PKG_ECLOUD_PORTAL` | convidar pessoa do cliente, desativar, reenviar convite, preferências de aviso, gerar e revogar links mágicos |
+| `PKG_ECLOUD_CTX` (02_vpd) | `usar_link` (troca o token pela sessão), `cliente_id`, `protocolo_id`, `link_id`, `is_link`, `is_portal` |
 
-Faixa de erros sugerida: -20190 a -20199.
+Erros: -20190 não encontrado/não permitido, -20191 situação não permite, -20192 dados
+inválidos, -20193 arquivo recusado, -20194 Worker de mídia, -20195 pessoa do portal,
+-20196 link inválido/vencido/revogado, -20197 IP com muitas falhas de link, -20198 canal
+de aviso indisponível.
 
 ## 7. Telas (fase 3, APEXlang)
 
@@ -168,6 +218,8 @@ Faixa de erros sugerida: -20190 a -20199.
 | 130 Meus protocolos | cliente | lista dos protocolos do cliente |
 | 131 Abrir protocolo | cliente | modal: assunto (só os visíveis), título, descrição, arquivos |
 | 132 Protocolo | cliente | linha do tempo (sem notas internas), responder, arquivos, reabrir, avaliar |
+| 133 Abrir link (pública) | link mágico | troca o token pela sessão e redireciona para a 134 |
+| 134 Protocolo pelo link (pública) | link mágico | igual à 132, sem menu, com "Entre no portal" para quem tem conta |
 | 21 Cliente (alteração) | administrador/contador | região "Acesso ao portal" com as pessoas do cliente e o convite |
 | 113/novo "Minhas notificações" | todos | celular e canais (e-mail, WhatsApp) |
 
@@ -177,17 +229,29 @@ Painel (página 1) ganha o cartão "Protocolos abertos / vencidos".
 
 | Fase | Entrega |
 |---|---|
-| 1 | `01g_tabelas_protocolo.sql`, VPD (+ perfil CLIENTE fechado nas tabelas atuais), `03g_pacotes_spec_protocolo.sql`, `openapi-midia.json` com `/links` e a pasta privada, `fase1_vpd.sql` |
-| 2 | `06g_pacotes_body_protocolo.sql`, Worker (`/links`, assinatura, pasta privada) e `worker.test.mjs`, job da fila, `fase2_protocolo.sql` (sem HTTP) e `fase2_protocolo_integracao.sql` (Worker + Z-API reais) |
-| 3 | páginas 120-123 e 130-132, alteração da 21 e do menu, template `ECLOUD_PROTOCOLO_EVENTO`, validação com `apexlang-compile` |
+| 1 (entregue) | `01g_tabelas_protocolo.sql`; `02_vpd.sql` (perfil CLIENTE e link mágico fechados nas tabelas atuais, `FN_PROTOCOLO`, `USAR_LINK`); `03g_pacotes_spec_protocolo.sql`; `03_pacotes_spec.sql` (`C_PATH_MIDIA_LINKS` e chaves `PROTOCOLO_*`); `05_dados_iniciais.sql`; `openapi-midia.json` 1.1.0 com `/links` e a pasta privada; `fase1_vpd.sql` |
+| 2 | `06g_pacotes_body_protocolo.sql`, Worker (`/links`, assinatura, pasta privada) e `worker.test.mjs`, job da fila, `fase2_protocolo.sql` (sem HTTP) e `fase2_protocolo_integracao.sql` (Worker + Z-API reais); o limite de usuários do plano passa a ignorar o perfil CLIENTE |
+| 3 | páginas 120-123 e 130-134, alteração da 21 e do menu, templates `ECLOUD_PROTOCOLO_EVENTO` e `ECLOUD_CONVITE_PORTAL`, autorização `usuario-cadastrado` sem o perfil CLIENTE e nova `cliente-portal`, validação com `apexlang-compile` |
 | 4 | publicar o Worker (secret `LINK_SECRET`, `PASTAS_PERMITIDAS=anuncios,protocolos`), criar o job, `RTC_CONFIG` |
 
-## 9. Decisões para o Daniel
+## 9. Decisões (30/11/2026)
 
-1. **Acesso do cliente** [decidir]: portal com login (usuário perfil `CLIENTE` na mesma tabela e
-   no mesmo app, VPD fechado nas outras tabelas) — recomendado — ou só link mágico por protocolo.
-2. Tamanho máximo por arquivo: 25 MiB e lista de extensões acima. Ok?
-3. Retenção: arquivos ficam no R2 enquanto o protocolo existir; expurgo automático X dias depois
-   do encerramento? (proposta: sem expurgo automático agora, só o campo de configuração).
-4. Cliente pode reabrir em até 7 dias depois do encerramento. Ok?
-5. WhatsApp só com aceite (`NOTIFICAR_WHATSAPP = 'S'`), mensagem sem conteúdo, com link. Ok?
+1. Acesso do cliente: **portal com login e link mágico juntos** (Daniel).
+2. Arquivos: até 25 MiB, extensões `pdf,xml,jpg,jpeg,png,xlsx,xls,docx,doc,csv,txt,ofx,zip`
+   (configuráveis em `RTC_CONFIG`).
+3. Retenção: sem expurgo automático por enquanto.
+4. Reabertura pelo cliente em até 7 dias (`PROTOCOLO_REABERTURA_DIAS`).
+5. WhatsApp só com aceite, sem o conteúdo da mensagem, com link.
+
+## 10. Como testar a fase 1
+
+```bash
+cd db && sql ECLOUD@base @instalar.sql
+sql ECLOUD@base @testes/fase1_vpd.sql        # bloco "Protocolo e portal do cliente"
+python3 tools/validar_contratos.py           # /links e parâmetros exp, sig, nome do Worker
+```
+
+Enquanto a fase 2 não sai, `PKG_ECLOUD_PORTAL` e `PKG_ECLOUD_PROTOCOLO*` têm só a spec
+(chamá-los dá ORA-04067). Ninguém tem perfil CLIENTE até a fase 2 (o convite é do pacote),
+então as páginas atuais não mudam; a autorização que tira o perfil CLIENTE das páginas do
+escritório entra na fase 3, antes de qualquer convite em produção.

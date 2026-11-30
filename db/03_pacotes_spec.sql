@@ -120,6 +120,13 @@ as
     c_focus_webhook_token     constant varchar2(60) := 'FOCUS_WEBHOOK_TOKEN';
     c_nfsen_consulta_minutos  constant varchar2(60) := 'NFSEN_CONSULTA_MINUTOS';
     c_nfsen_consulta_max      constant varchar2(60) := 'NFSEN_CONSULTA_MAX';
+    -- Protocolo (01g_tabelas_protocolo.sql, docs/10-protocolo.md)
+    c_protocolo_tamanho_max_mb  constant varchar2(60) := 'PROTOCOLO_TAMANHO_MAX_MB';
+    c_protocolo_extensoes       constant varchar2(60) := 'PROTOCOLO_EXTENSOES';
+    c_protocolo_arquivos_envio  constant varchar2(60) := 'PROTOCOLO_ARQUIVOS_POR_ENVIO';
+    c_protocolo_link_dias       constant varchar2(60) := 'PROTOCOLO_LINK_DIAS';
+    c_protocolo_reabertura_dias constant varchar2(60) := 'PROTOCOLO_REABERTURA_DIAS';
+    c_protocolo_app_url         constant varchar2(60) := 'PROTOCOLO_APP_URL';
 
     -- Valor da chave; ORA-20010 se a chave não existir e p_obrigatorio = true.
     function valor(p_chave in varchar2, p_obrigatorio in boolean default true) return varchar2;
@@ -230,6 +237,8 @@ as
     -- openapi-midia.json (Worker de mídia do Ecloud; a chave vai depois da barra)
     c_path_midia_objetos      constant varchar2(100) := '/objetos';
     c_path_midia_saude        constant varchar2(100) := '/health';
+    -- POST: link assinado de download de um arquivo privado (pasta protocolos/)
+    c_path_midia_links        constant varchar2(100) := '/links';
     -- openapi-stone.json (Pagar.me API v5; o id vai depois da barra)
     c_path_stone_pedidos      constant varchar2(100) := '/orders';    -- POST; GET /orders/{order_id}
     c_path_stone_cobrancas    constant varchar2(100) := '/charges';   -- DELETE /charges/{charge_id}
@@ -603,3 +612,6 @@ end pkg_rtc_danfse;
 
 -- NFS-e Nacional pela Focus NFe
 @@03f_pacotes_spec_nfsen.sql
+
+-- Protocolo: atendimento escritório x cliente (portal e link mágico)
+@@03g_pacotes_spec_protocolo.sql

@@ -222,7 +222,7 @@ begin
     trocar_check('rtc_chamada_log', 'rtc_chamada_log_met_ck',
                  q'[metodo in ('GET','POST','PUT','DELETE')]');
     trocar_check('rtc_chamada_log', 'rtc_chamada_log_ref_ck',
-                 q'[referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE')]');
+                 q'[referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE','PROTOCOLO_ARQUIVO','PROTOCOLO_NOTIF')]');
     contexto_migracao(false);
 
     inserir_anuncios_da_casa;

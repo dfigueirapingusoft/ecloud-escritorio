@@ -2,15 +2,22 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Ecloud - Worker de mídia",
-    "version": "1.0.0",
-    "description": "Worker da Cloudflare (cloudflare/midia) que guarda no R2 as imagens dos anúncios da tela de login. O banco envia e apaga com o header X-Upload-Token (Web Credential MIDIA_UPLOAD_TOKEN do APEX, chamada por PKG_RTC_HTTP); o navegador lê a imagem por GET público, com cache. O Worker grava no bucket pelo binding do R2: nenhuma chave do R2 sai da Cloudflare. A chave do objeto pode ter barras (anuncios/12/abc.png) e só é aceita dentro das pastas liberadas em PASTAS_PERMITIDAS."
+    "version": "1.1.0",
+    "description": "Worker da Cloudflare (cloudflare/midia) que guarda no R2 as imagens dos anúncios da tela de login (pasta pública anuncios/) e os arquivos dos protocolos (pasta privada protocolos/). O banco envia, apaga e pede links com o header X-Upload-Token (Web Credential MIDIA_UPLOAD_TOKEN do APEX, chamada por PKG_RTC_HTTP). Na pasta pública o navegador lê por GET com cache; na pasta privada o GET só funciona com o link assinado (exp + sig, HMAC-SHA256 com o secret LINK_SECRET do Worker) devolvido por POST /links. O Worker grava no bucket pelo binding do R2: nenhuma chave do R2 sai da Cloudflare. A chave do objeto pode ter barras (anuncios/12/abc.png) e só é aceita dentro das pastas liberadas em PASTAS_PERMITIDAS."
   },
   "servers": [
-    { "url": "https://midia.exemplo.com.br", "description": "Domínio do Worker (RTC_CONFIG MIDIA_BASE_URL)" }
+    {
+      "url": "https://midia.exemplo.com.br",
+      "description": "Domínio do Worker (RTC_CONFIG MIDIA_BASE_URL)"
+    }
   ],
   "components": {
     "securitySchemes": {
-      "uploadToken": { "type": "apiKey", "in": "header", "name": "X-Upload-Token" }
+      "uploadToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Upload-Token"
+      }
     },
     "parameters": {
       "chave": {
@@ -18,33 +25,142 @@
         "in": "path",
         "required": true,
         "description": "Chave do objeto no bucket, com barras (ex.: anuncios/12/9f2c.png). Letras minúsculas, números, '-', '_', '.' e '/'; sem '..'.",
-        "schema": { "type": "string", "pattern": "^[a-z0-9][a-z0-9/_.-]{0,498}$" }
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9/_.-]{0,498}$"
+        }
+      },
+      "exp": {
+        "name": "exp",
+        "in": "query",
+        "required": false,
+        "description": "Pasta privada: validade do link (segundos desde 1970, UTC). Vencido = 403.",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "sig": {
+        "name": "sig",
+        "in": "query",
+        "required": false,
+        "description": "Pasta privada: HMAC-SHA256 (hex) de '<chave>\\n<exp>\\n<nomeArquivo>' com o secret LINK_SECRET. Errado ou ausente = 403.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "nome": {
+        "name": "nome",
+        "in": "query",
+        "required": false,
+        "description": "Pasta privada: nome original do arquivo, usado no Content-Disposition (entra na assinatura).",
+        "schema": {
+          "type": "string",
+          "maxLength": 255
+        }
       }
     },
     "schemas": {
       "ObjetoGravado": {
         "type": "object",
-        "required": ["chave", "bytes", "contentType"],
+        "required": [
+          "chave",
+          "bytes",
+          "contentType"
+        ],
         "properties": {
-          "chave": { "type": "string" },
-          "bytes": { "type": "integer" },
-          "contentType": { "type": "string" }
+          "chave": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "contentType": {
+            "type": "string"
+          }
         }
       },
       "ErroMidia": {
         "type": "object",
-        "required": ["erro", "mensagem"],
+        "required": [
+          "erro",
+          "mensagem"
+        ],
         "properties": {
-          "erro": { "type": "string", "enum": ["NAO_AUTORIZADO", "CHAVE_INVALIDA", "TIPO_NAO_ACEITO", "MUITO_GRANDE", "NAO_ENCONTRADO", "METODO_NAO_PERMITIDO"] },
-          "mensagem": { "type": "string" }
+          "erro": {
+            "type": "string",
+            "enum": [
+              "NAO_AUTORIZADO",
+              "CHAVE_INVALIDA",
+              "TIPO_NAO_ACEITO",
+              "MUITO_GRANDE",
+              "NAO_ENCONTRADO",
+              "METODO_NAO_PERMITIDO",
+              "LINK_INVALIDO"
+            ]
+          },
+          "mensagem": {
+            "type": "string"
+          }
         }
       },
       "SaudeMidia": {
         "type": "object",
-        "required": ["status", "versao"],
+        "required": [
+          "status",
+          "versao"
+        ],
         "properties": {
-          "status": { "type": "string", "enum": ["ok"] },
-          "versao": { "type": "string" }
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "versao": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkInput": {
+        "type": "object",
+        "required": [
+          "chave",
+          "nomeArquivo"
+        ],
+        "properties": {
+          "chave": {
+            "type": "string",
+            "description": "Chave do objeto na pasta privada (protocolos/...)."
+          },
+          "nomeArquivo": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Nome original, para o Content-Disposition do download."
+          },
+          "validadeSegundos": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 3600,
+            "default": 300
+          }
+        }
+      },
+      "LinkGerado": {
+        "type": "object",
+        "required": [
+          "url",
+          "expiraEm"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "URL absoluta do GET /objetos/{chave}?exp=&sig=&nome= (não gravar em log)."
+          },
+          "expiraEm": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       }
     }
@@ -54,46 +170,326 @@
       "get": {
         "summary": "Saúde do Worker (usado pelo testar conexão)",
         "responses": {
-          "200": { "description": "Worker no ar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SaudeMidia" } } } }
+          "200": {
+            "description": "Worker no ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaudeMidia"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/objetos/{chave}": {
-      "parameters": [ { "$ref": "#/components/parameters/chave" } ],
-      "get": {
-        "summary": "Entrega a imagem (público, Cache-Control de 1 ano: a URL muda com ?v=<versão>)",
-        "responses": {
-          "200": { "description": "Imagem", "content": { "image/*": { "schema": { "type": "string", "format": "binary" } } } },
-          "404": { "description": "Objeto não existe", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } }
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/chave"
         }
+      ],
+      "get": {
+        "summary": "Entrega o objeto. Pasta pública (anuncios/): sem assinatura, Cache-Control de 1 ano (a URL muda com ?v=<versão>). Pasta privada (protocolos/): exige exp e sig válidos; responde com Content-Disposition attachment, Cache-Control private, no-store e nosniff.",
+        "responses": {
+          "200": {
+            "description": "Conteúdo do objeto",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Pasta privada sem link válido (LINK_INVALIDO)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Objeto não existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/exp"
+          },
+          {
+            "$ref": "#/components/parameters/sig"
+          },
+          {
+            "$ref": "#/components/parameters/nome"
+          }
+        ]
       },
       "put": {
-        "summary": "Grava (ou substitui) a imagem",
-        "security": [ { "uploadToken": [] } ],
+        "summary": "Grava (ou substitui) o objeto. anuncios/: só imagens PNG/JPEG/WebP/GIF até TAMANHO_MAXIMO (2 MiB). protocolos/: os tipos abaixo até TAMANHO_MAXIMO_PROTOCOLO (padrão 25 MiB).",
+        "security": [
+          {
+            "uploadToken": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "image/png": { "schema": { "type": "string", "format": "binary" } },
-            "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
-            "image/webp": { "schema": { "type": "string", "format": "binary" } },
-            "image/gif": { "schema": { "type": "string", "format": "binary" } }
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/gif": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "text/xml": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/zip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/vnd.ms-excel": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/msword": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
           }
         },
         "responses": {
-          "201": { "description": "Gravado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjetoGravado" } } } },
-          "400": { "description": "Chave inválida ou fora das pastas liberadas", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } },
-          "401": { "description": "Token ausente ou errado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } },
-          "413": { "description": "Maior que TAMANHO_MAXIMO (padrão 2 MiB)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } },
-          "415": { "description": "Content-Type não aceito", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } }
+          "201": {
+            "description": "Gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjetoGravado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chave inválida ou fora das pastas liberadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou errado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Maior que TAMANHO_MAXIMO (anuncios/, 2 MiB) ou TAMANHO_MAXIMO_PROTOCOLO (protocolos/, 25 MiB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type não aceito na pasta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          }
         }
       },
       "delete": {
         "summary": "Apaga a imagem (apagar o que não existe também devolve 204)",
-        "security": [ { "uploadToken": [] } ],
+        "security": [
+          {
+            "uploadToken": []
+          }
+        ],
         "responses": {
-          "204": { "description": "Apagado" },
-          "400": { "description": "Chave inválida", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } },
-          "401": { "description": "Token ausente ou errado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErroMidia" } } } }
+          "204": {
+            "description": "Apagado"
+          },
+          "400": {
+            "description": "Chave inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou errado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/links": {
+      "post": {
+        "summary": "Gera o link assinado de download de um objeto da pasta privada (protocolos/)",
+        "security": [
+          {
+            "uploadToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Link gerado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkGerado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Chave fora da pasta privada ou inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou errado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Objeto não existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroMidia"
+                }
+              }
+            }
+          }
         }
       }
     }

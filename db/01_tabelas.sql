@@ -387,7 +387,7 @@ begin
             constraint rtc_chamada_log_serv_ck check (servico in ('REGIME','SIMPLES','DANFSE','MIDIA','STONE','ZAPI','FOCUS_HOM','FOCUS_PROD')),
             constraint rtc_chamada_log_met_ck check (metodo in ('GET','POST','PUT','DELETE')),
             constraint rtc_chamada_log_suc_ck check (sucesso in ('S','N')),
-            constraint rtc_chamada_log_ref_ck check (referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE')),
+            constraint rtc_chamada_log_ref_ck check (referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE','PROTOCOLO_ARQUIVO','PROTOCOLO_NOTIF')),
             constraint rtc_chamada_log_esc_fk foreign key (escritorio_id) references escritorio (escritorio_id)
         )]');
     ddl('create index rtc_chamada_log_esc_ix on rtc_chamada_log (escritorio_id, inicio_em)');
@@ -669,6 +669,9 @@ end;
 
 -- NFS-e Nacional pela Focus NFe (emitentes, notas e avisos)
 @@01f_tabelas_nfsen.sql
+
+-- Protocolo: atendimento escritório x cliente, arquivos no R2, avisos por e-mail e WhatsApp
+@@01g_tabelas_protocolo.sql
 
 --------------------------------------------------------------------------------
 -- 5. TRIGGERS DE AUDITORIA
