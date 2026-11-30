@@ -166,11 +166,30 @@ begin
             constraint nfsen_emitente_esc_fk foreign key (escritorio_id) references escritorio (escritorio_id),
             constraint nfsen_emitente_cli_fk foreign key (cliente_id, escritorio_id) references cliente (cliente_id, escritorio_id)
         )]');
-    -- um prestador por documento no escritório; um único emitente ESCRITORIO
     -- CNPJ/CPF chegam com máscara (11.222.333/0001-81) e o trigger NFSEN_EMITENTE_BIU tira a
     -- máscara, mas o Oracle confere o tamanho antes do trigger (ORA-12899): a coluna aceita
     -- o texto com máscara e o CHECK garante 14/11 posições gravadas (como em CLIENTE).
-    ddl('alter table nfsen_emitente modify (cnpj varchar2(18 char), cpf varchar2(14 char))');
+    -- O índice funcional NFSEN_EMITENTE_DOC_UK usa as duas colunas e impede o MODIFY
+    -- (ORA-30556): só em base antiga (colunas estreitas) ele sai e é recriado logo abaixo.
+    declare
+        l_estreitas number;
+        e_nao_existe exception; pragma exception_init(e_nao_existe, -1418);
+    begin
+        select count(*) into l_estreitas
+          from user_tab_columns
+         where table_name = 'NFSEN_EMITENTE'
+           and ((column_name = 'CNPJ' and char_length < 18)
+             or (column_name = 'CPF'  and char_length < 14));
+        if l_estreitas > 0 then
+            begin
+                execute immediate 'drop index nfsen_emitente_doc_uk';
+            exception
+                when e_nao_existe then null;
+            end;
+            execute immediate 'alter table nfsen_emitente modify (cnpj varchar2(18 char), cpf varchar2(14 char))';
+        end if;
+    end;
+    -- um prestador por documento no escritório; um único emitente ESCRITORIO
     ddl('create unique index nfsen_emitente_doc_uk on nfsen_emitente (escritorio_id, coalesce(cnpj, cpf))');
     ddl(q'[create unique index nfsen_emitente_esc_uk on nfsen_emitente (case when tipo = 'ESCRITORIO' then escritorio_id end)]');
     ddl('create index nfsen_emitente_cli_ix on nfsen_emitente (cliente_id, escritorio_id)');
