@@ -92,12 +92,14 @@ as
         return substr(l_dig, 1, 20);
     end celular_valido;
 
-    -- Link da primeira senha (página 112). No APEX usa APEX_PAGE.GET_URL; fora
-    -- dele (testes, scripts) PROTOCOLO_APP_URL + alias.
+    -- Link da primeira senha (página 112). Numa requisição do APEX usa
+    -- APEX_PAGE.GET_URL; fora dela (testes, scripts) PROTOCOLO_APP_URL + alias.
+    -- A sessão (APP_SESSION) decide, não G_FLOW_ID: uma sessão do SQLcl pode
+    -- ter G_FLOW_ID preenchido sem requisição, e o GET_URL sai sem o host.
     function url_senha(p_token in varchar2) return varchar2 is
         l_base varchar2(1000);
     begin
-        if apex_application.g_flow_id is not null then
+        if sys_context('APEX$SESSION', 'APP_SESSION') is not null then
             return apex_page.get_url(
                 p_page         => 112,
                 p_session      => 0,
