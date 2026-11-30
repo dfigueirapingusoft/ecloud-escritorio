@@ -50,7 +50,8 @@ db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+
            03g_pacotes_spec_protocolo.sql),
            04_views.sql, 05_dados_iniciais.sql,
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
-           06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql), 07_primeiro_admin.sql,
+           06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql,
+           06g_pacotes_body_protocolo.sql), 07_primeiro_admin.sql,
            08_ords_aviso_stone.sql (webhooks Stone e Focus),
            instalar.sql, manutencao_limpar_schema_errado.sql (objetos instalados no schema errado), testes/
 apex/      fonte APEXlang 26.2 (fase 3): application.apx, shared-components/ (static-files/app.css com a
@@ -82,6 +83,8 @@ sql ECLOUD@base @testes/fase2_verificacao.sql  # código de verificação do cad
 sql ECLOUD@base @testes/fase2_verificacao_integracao.sql 51999990000  # Z-API real (manda WhatsApp ao celular)
 sql ECLOUD@base @testes/fase2_nfsen.sql        # NFS-e Nacional/Focus sem HTTP (exemplos do contrato)
 sql ECLOUD@base @testes/fase2_nfsen_integracao.sql <CNPJ_PRESTADOR> <IBGE> <COD_TRIB> <CNPJ_TOMADOR> S  # homologação real da Focus
+sql ECLOUD@base @testes/fase2_protocolo.sql    # protocolo sem HTTP (Worker e envios simulados; grava e apaga)
+sql ECLOUD@base @testes/fase2_protocolo_integracao.sql 51999990000  # Worker real + WhatsApp real ("-" pula)
 node cloudflare/midia/worker.test.mjs          # Worker de mídia com R2 simulado
 sql ECLOUD@base @testes/fase2_integracao.sql   # HTTP real; precisa de APEX + credencial + RTC_CONFIG
 python3 tools/validar_contratos.py
@@ -155,5 +158,7 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   dois o VPD devolve 1=0 em toda tabela de negócio que não seja do protocolo (tabela nova com
   `FN_ESCRITORIO` já nasce fechada; função de política nova precisa tratar `pkg_ecloud_ctx.is_portal`). Arquivos na pasta privada
   `protocolos/` do Worker de mídia, download só por link assinado (`POST /links`).
+  Pacotes que trocam para o contexto de sistema (HTTP, fila) voltam com `pkg_ecloud_ctx.guardar`/
+  `restaurar` (refaz também o contexto LINK); simulação de testes só com `p_escritorio_id` na fila.
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).

@@ -1,7 +1,7 @@
 --------------------------------------------------------------------------------
 -- 03g_pacotes_spec_protocolo.sql
 -- Specs do módulo Protocolo. Chamado por 03_pacotes_spec.sql (depois do 03f).
--- Os bodies entram na fase 2 (06g_pacotes_body_protocolo.sql).
+-- Bodies em 06g_pacotes_body_protocolo.sql (fase 2).
 -- Tabelas em 01g_tabelas_protocolo.sql; VPD e link mágico (USAR_LINK) em
 -- 02_vpd.sql; regras em docs/10-protocolo.md.
 --
@@ -59,6 +59,8 @@ as
     c_template_convite    constant varchar2(60) := 'ECLOUD_CONVITE_PORTAL';
     c_pagina_link         constant pls_integer  := 133;     -- pública, troca o token pela sessão
     c_item_token          constant varchar2(30) := 'P133_TOKEN';
+    c_alias_link          constant varchar2(30) := 'link';   -- alias da página 133 (URL amigável)
+    c_alias_senha         constant varchar2(30) := 'redefinir-senha';   -- alias da 112
     c_link_dias_padrao    constant pls_integer  := 7;       -- sem PROTOCOLO_LINK_DIAS
 
     -- Convida uma pessoa do cliente (ADMINISTRADOR ou CONTADOR do escritório).
@@ -96,6 +98,9 @@ as
         p_canal         in varchar2,
         p_destino       in varchar2,
         p_nome          in varchar2 default null) return varchar2;
+
+    -- LINK_ID do último GERAR_LINK desta sessão (a fila grava no aviso).
+    function ultimo_link_id return number;
 
     -- Revoga os links ativos do protocolo (cancelamento, fim do prazo de
     -- reabertura) ou de uma pessoa (p_usuario_id).
@@ -183,6 +188,11 @@ as
     -- ARQUIVO_REMOVIDO. Só quem enviou (ou o escritório para os seus) e com
     -- o protocolo não encerrado. -20190, -20191, -20194.
     procedure remover(p_arquivo_id in number);
+
+    -- Testes sem HTTP: ANEXAR não manda o PUT (CHAMADA_ID nulo), REMOVER não
+    -- manda o DELETE e LINK_DOWNLOAD devolve uma URL fictícia. Só liga em
+    -- contexto de sistema e fora de uma sessão do APEX.
+    procedure simular_worker(p_ligar in boolean default true);
 end pkg_ecloud_protocolo_arquivo;
 /
 
@@ -223,6 +233,10 @@ as
     c_lote                constant pls_integer  := 50;
     c_pagina_protocolo    constant pls_integer  := 122;     -- escritório
     c_pagina_portal       constant pls_integer  := 132;     -- portal (login)
+    -- Os links das mensagens são PROTOCOLO_APP_URL || '/' || alias (URL amigável
+    -- do APEX), porque o job roda fora do APEX (sem APEX_PAGE.GET_URL).
+    c_alias_protocolo     constant varchar2(30) := 'protocolo';      -- página 122
+    c_alias_portal        constant varchar2(30) := 'meu-protocolo';  -- página 132
 
     -- Eventos (PROTOCOLO_NOTIFICACAO.EVENTO)
     c_ev_abertura         constant varchar2(20) := 'ABERTURA';
@@ -242,8 +256,12 @@ as
         p_interacao_id  in number,
         p_evento        in varchar2) return number;
 
-    -- Job da fila. Devolve quantos avisos foram enviados.
-    function processar_fila(p_limite in pls_integer default c_lote) return number;
+    -- Job da fila. Devolve quantos avisos foram enviados. p_escritorio_id
+    -- limita a um escritório (obrigatório com a simulação ligada, para um
+    -- teste nunca marcar como enviado um aviso real de outro escritório).
+    function processar_fila(
+        p_limite         in pls_integer default c_lote,
+        p_escritorio_id  in number      default null) return number;
 
     -- Volta um aviso em ERRO para PENDENTE (botão "Reenviar" da página 122).
     -- -20198 se o canal for WhatsApp e a Z-API não estiver configurada.
@@ -262,6 +280,20 @@ as
     -- Cria (ou recria) os jobs da fila (a cada minuto) e dos prazos (diário,
     -- 7h). Idempotente.
     procedure criar_jobs;
+
+    -- Manda um e-mail por template do APEX (APEX_MAIL, remetente
+    -- EMAIL_REMETENTE). Fora do APEX liga o workspace de RTC_CONFIG
+    -- APEX_WORKSPACE. Devolve o ID do APEX_MAIL_QUEUE (nulo na simulação).
+    -- Usado também pelo convite do portal.
+    function enviar_email(p_template in varchar2, p_para in varchar2, p_campos in clob) return number;
+
+    -- Testes sem HTTP e sem e-mail: nada sai; o último envio fica em
+    -- ULTIMO_ENVIO_SIMULADO ("EMAIL <para> <template> <campos JSON>" ou
+    -- "WHATSAPP <telefone> <texto>"). Só liga em contexto de sistema e fora de
+    -- uma sessão do APEX.
+    procedure simular_envio(p_ligar in boolean default true);
+    function simulando return boolean;
+    function ultimo_envio_simulado return clob;
 end pkg_ecloud_protocolo_notif;
 /
 
@@ -388,7 +420,20 @@ as
 
     -- Job diário ECLOUD_PROTOCOLO_PRAZOS (contexto de sistema): avisa o
     -- responsável dos protocolos que vencem em C_AVISO_PRAZO_DIAS e revoga os
-    -- links dos encerrados há mais que o prazo de reabertura.
-    procedure revisar_prazos;
+    -- links dos encerrados há mais que o prazo de reabertura. Faz commit.
+    -- p_escritorio_id limita a um escritório (testes).
+    procedure revisar_prazos(p_escritorio_id in number default null);
+
+    -- Lado de quem está agindo: CLIENTE (portal ou link), SISTEMA (jobs) ou
+    -- ESCRITORIO.
+    function lado_atual return varchar2;
+
+    -- Nome de quem está agindo, para a linha do tempo: o USUARIO logado, o
+    -- destinatário do link mágico ou 'Ecloud' no contexto de sistema.
+    function autor_nome_atual return varchar2;
+
+    -- USUARIO_ID de quem está agindo, se a conta for do escritório informado
+    -- (admin da plataforma em suporte a outro escritório e link mágico: nulo).
+    function autor_id_atual(p_escritorio_id in number) return number;
 end pkg_ecloud_protocolo;
 /

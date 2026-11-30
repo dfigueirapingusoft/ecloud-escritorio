@@ -230,7 +230,7 @@ Painel (página 1) ganha o cartão "Protocolos abertos / vencidos".
 | Fase | Entrega |
 |---|---|
 | 1 (entregue) | `01g_tabelas_protocolo.sql`; `02_vpd.sql` (perfil CLIENTE e link mágico fechados nas tabelas atuais, `FN_PROTOCOLO`, `USAR_LINK`); `03g_pacotes_spec_protocolo.sql`; `03_pacotes_spec.sql` (`C_PATH_MIDIA_LINKS` e chaves `PROTOCOLO_*`); `05_dados_iniciais.sql`; `openapi-midia.json` 1.1.0 com `/links` e a pasta privada; `fase1_vpd.sql` |
-| 2 | `06g_pacotes_body_protocolo.sql`, Worker (`/links`, assinatura, pasta privada) e `worker.test.mjs`, job da fila, `fase2_protocolo.sql` (sem HTTP) e `fase2_protocolo_integracao.sql` (Worker + Z-API reais); o limite de usuários do plano passa a ignorar o perfil CLIENTE |
+| 2 (entregue) | `06g_pacotes_body_protocolo.sql` (4 pacotes), `PKG_ECLOUD_CTX.guardar/restaurar`, Worker 1.1.0 (`/links`, assinatura, pasta privada) e `worker.test.mjs`, jobs da fila e dos prazos, `fase2_protocolo.sql` (sem HTTP) e `fase2_protocolo_integracao.sql` (Worker + Z-API reais). Os planos não têm limite de usuários, então o perfil CLIENTE não pesa em nada |
 | 3 | páginas 120-123 e 130-134, alteração da 21 e do menu, templates `ECLOUD_PROTOCOLO_EVENTO` e `ECLOUD_CONVITE_PORTAL`, autorização `usuario-cadastrado` sem o perfil CLIENTE e nova `cliente-portal`, validação com `apexlang-compile` |
 | 4 | publicar o Worker (secret `LINK_SECRET`, `PASTAS_PERMITIDAS=anuncios,protocolos`), criar o job, `RTC_CONFIG` |
 
@@ -243,15 +243,57 @@ Painel (página 1) ganha o cartão "Protocolos abertos / vencidos".
 4. Reabertura pelo cliente em até 7 dias (`PROTOCOLO_REABERTURA_DIAS`).
 5. WhatsApp só com aceite, sem o conteúdo da mensagem, com link.
 
-## 10. Como testar a fase 1
+## 10. Regras de implementação (fase 2)
+
+Detalhes que os bodies fixaram e que as telas da fase 3 seguem:
+
+* **Contexto.** Cada ação grava no contexto de quem pediu (VPD e triggers conferem). As
+  chamadas HTTP, a leitura dos destinatários e a gravação da fila rodam por um instante no
+  contexto de sistema do escritório e voltam ao de antes com `PKG_ECLOUD_CTX.guardar` e
+  `restaurar` (que refazem também o contexto do link mágico).
+* **Abertura.** O portal abre sempre com prioridade `NORMAL` (o escritório ajusta depois) e o
+  responsável é o padrão do assunto; responsável padrão inativo abre sem responsável. Abertura
+  pelo escritório avisa só o cliente.
+* **Respostas.** A primeira resposta de qualquer lado tira o protocolo de `ABERTO`; resposta do
+  escritório sem "aguardar cliente" volta `AGUARDANDO_CLIENTE` para `EM_ANDAMENTO`. Texto vazio
+  só com arquivo (interação `ARQUIVO`).
+* **Alterar** (assunto, prioridade, prazo) grava uma nota interna com o que mudou e não avisa
+  ninguém. **Reabrir** limpa a avaliação (a coluna depende do encerramento); a nota continua na
+  linha do tempo (interação `AVALIACAO`). O cancelamento pelo portal guarda o motivo só na
+  interação.
+* **Arquivos.** A linha de `PROTOCOLO_ARQUIVO` entra antes do PUT (a referência do log é o
+  `ARQUIVO_ID`); se o Worker recusar, tudo volta ao savepoint. A remoção grava primeiro e manda
+  o DELETE por último; 404 do Worker conta como removido.
+* **Links das mensagens.** `PROTOCOLO_APP_URL` + alias da página (URL amigável do APEX): 122
+  `protocolo?p122_protocolo_id=`, 132 `meu-protocolo?p132_protocolo_id=`, 133 `link?p133_token=`
+  e 112 `redefinir-senha?p112_token=` (convite fora do APEX). Os aliases entram nas páginas da
+  fase 3. Sem `PROTOCOLO_APP_URL` o aviso falha e segue as novas tentativas até `ERRO`.
+  Protocolo cancelado: o cliente com conta recebe o link do portal; o contato sem conta, aviso
+  sem link.
+* **Fila.** O agrupamento acontece no envio: o primeiro aviso vencido de mensagem/arquivo leva os
+  outros pendentes do mesmo protocolo, canal e destino (ficam `AGRUPADO`, com o número do aviso
+  que os levou). O link mágico nasce no envio (um por aviso) e é desfeito se o envio falhar.
+  `PROCESSAR_FILA` e `REVISAR_PRAZOS` aceitam `p_escritorio_id` (os testes usam; com a simulação
+  ligada ele é obrigatório).
+
+## 11. Como testar
 
 ```bash
 cd db && sql ECLOUD@base @instalar.sql
-sql ECLOUD@base @testes/fase1_vpd.sql        # bloco "Protocolo e portal do cliente"
-python3 tools/validar_contratos.py           # /links e parâmetros exp, sig, nome do Worker
+sql ECLOUD@base @testes/fase1_vpd.sql                    # bloco "Protocolo e portal do cliente"
+sql ECLOUD@base @testes/fase2_protocolo.sql              # sem HTTP: Worker e envios simulados
+sql ECLOUD@base @testes/fase2_protocolo_integracao.sql 51999990000   # Worker e Z-API reais ("-" pula o WhatsApp)
+node cloudflare/midia/worker.test.mjs                    # Worker com R2 simulado
+python3 tools/validar_contratos.py
 ```
 
-Enquanto a fase 2 não sai, `PKG_ECLOUD_PORTAL` e `PKG_ECLOUD_PROTOCOLO*` têm só a spec
-(chamá-los dá ORA-04067). Ninguém tem perfil CLIENTE até a fase 2 (o convite é do pacote),
-então as páginas atuais não mudam; a autorização que tira o perfil CLIENTE das páginas do
-escritório entra na fase 3, antes de qualquer convite em produção.
+`fase2_protocolo.sql` grava de verdade (a fila e os prazos fazem commit), mexe só nos
+escritórios de teste `PROTOCOLOA0191`/`PROTOCOLOB0192`, troca `PROTOCOLO_APP_URL` durante o
+teste e apaga tudo no fim. Para os avisos saírem em produção, crie os jobs uma vez:
+
+```sql
+exec pkg_ecloud_protocolo_notif.criar_jobs   -- ECLOUD_PROTOCOLO_NOTIFICAR (1 min) e ECLOUD_PROTOCOLO_PRAZOS (7h)
+```
+
+Ninguém tem perfil CLIENTE até alguém usar o convite, e a autorização que tira o perfil
+CLIENTE das páginas do escritório entra na fase 3: não convide ninguém em produção antes dela.
