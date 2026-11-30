@@ -99,8 +99,8 @@ begin
             escritorio_id              number              default on null to_number(sys_context('CTX_ECLOUD','ESCRITORIO_ID')) not null,
             tipo                       varchar2(10 char)   not null,
             cliente_id                 number,
-            cnpj                       varchar2(14 char),
-            cpf                        varchar2(11 char),
+            cnpj                       varchar2(18 char),
+            cpf                        varchar2(14 char),
             razao_social               varchar2(150 char)  not null,
             inscricao_municipal        varchar2(15 char),
             regime_tributario          varchar2(1 char)    not null,
@@ -167,6 +167,10 @@ begin
             constraint nfsen_emitente_cli_fk foreign key (cliente_id, escritorio_id) references cliente (cliente_id, escritorio_id)
         )]');
     -- um prestador por documento no escritório; um único emitente ESCRITORIO
+    -- CNPJ/CPF chegam com máscara (11.222.333/0001-81) e o trigger NFSEN_EMITENTE_BIU tira a
+    -- máscara, mas o Oracle confere o tamanho antes do trigger (ORA-12899): a coluna aceita
+    -- o texto com máscara e o CHECK garante 14/11 posições gravadas (como em CLIENTE).
+    ddl('alter table nfsen_emitente modify (cnpj varchar2(18 char), cpf varchar2(14 char))');
     ddl('create unique index nfsen_emitente_doc_uk on nfsen_emitente (escritorio_id, coalesce(cnpj, cpf))');
     ddl(q'[create unique index nfsen_emitente_esc_uk on nfsen_emitente (case when tipo = 'ESCRITORIO' then escritorio_id end)]');
     ddl('create index nfsen_emitente_cli_ix on nfsen_emitente (cliente_id, escritorio_id)');
@@ -219,7 +223,7 @@ begin
             tomador_razao_social         varchar2(150 char)  not null,
             tomador_inscricao_municipal  varchar2(15 char),
             tomador_municipio            number(7),
-            tomador_cep                  varchar2(8 char),
+            tomador_cep                  varchar2(10 char),
             tomador_logradouro           varchar2(255 char),
             tomador_numero               varchar2(60 char),
             tomador_complemento          varchar2(156 char),
@@ -308,6 +312,8 @@ begin
         )]');
     -- a mesma DPS (série + número) não sai duas vezes do mesmo emitente/ambiente (erro E0014 da Focus)
     ddl('create unique index nfsen_nota_dps_uk on nfsen_nota (case when numero_dps is not null then emitente_id end, ambiente, serie_dps, numero_dps)');
+    -- CEP com máscara (90.010-000) passa do tamanho antes do trigger tirar a máscara (ORA-12899)
+    ddl('alter table nfsen_nota modify (tomador_cep varchar2(10 char))');
     ddl('create index nfsen_nota_emit_ix on nfsen_nota (emitente_id, escritorio_id, criado_em)');
     ddl('create index nfsen_nota_cli_ix on nfsen_nota (cliente_id, escritorio_id, criado_em)');
     ddl('create index nfsen_nota_esc_st_ix on nfsen_nota (escritorio_id, status)');
