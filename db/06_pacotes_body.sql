@@ -2230,3 +2230,6 @@ end pkg_rtc_danfse;
 
 -- NFS-e Nacional pela Focus NFe (empresas, emissão, webhook e job)
 @@06f_pacotes_body_nfsen.sql
+
+-- Protocolo escritório x cliente (portal, link mágico, arquivos no R2, avisos)
+@@06g_pacotes_body_protocolo.sql

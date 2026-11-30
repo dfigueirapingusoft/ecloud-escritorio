@@ -117,6 +117,31 @@ as
     -- true se o perfil do usuário está na lista separada por vírgulas
     -- (ex.: 'ADMINISTRADOR,CONTADOR'). Usado nos Authorization Schemes do APEX.
     function tem_perfil(p_perfis in varchar2) return boolean;
+
+    ----------------------------------------------------------------------------
+    -- Cópia de todos os atributos do contexto. Os pacotes do protocolo trocam
+    -- por um instante para o contexto de sistema do escritório (log das
+    -- chamadas HTTP, leitura dos destinatários) e voltam exatamente ao de
+    -- antes, inclusive ao do link mágico, que DEFINIR_CONTEXTO não refaz:
+    --     l_ctx pkg_ecloud_ctx.t_contexto := pkg_ecloud_ctx.guardar;
+    --     pkg_ecloud_ctx.definir_contexto_sistema(l_esc); ...
+    --     pkg_ecloud_ctx.restaurar(l_ctx);   (também no tratamento de erro)
+    -- RESTAURAR só aceita o que GUARDAR devolveu nesta mesma sessão; não abre
+    -- nada além do que DEFINIR_CONTEXTO_SISTEMA (já pública) abriria.
+    ----------------------------------------------------------------------------
+    type t_contexto is record (
+        modo              varchar2(10),
+        username          varchar2(255),
+        usuario_id        varchar2(40),
+        perfil            varchar2(20),
+        admin_plataforma  varchar2(1),
+        escritorio_id     varchar2(40),
+        situacao          varchar2(20),
+        cliente_id        varchar2(40),
+        protocolo_id      varchar2(40),
+        link_id           varchar2(40));
+    function guardar return t_contexto;
+    procedure restaurar(p_contexto in t_contexto);
 end pkg_ecloud_ctx;
 /
 
@@ -448,6 +473,43 @@ as
         return l_perfil is not null
            and instr(',' || upper(replace(p_perfis, ' ')) || ',', ',' || l_perfil || ',') > 0;
     end tem_perfil;
+
+    function guardar return t_contexto is
+        l t_contexto;
+    begin
+        l.modo             := sys_context(c_namespace, 'MODO');
+        l.username         := sys_context(c_namespace, 'USERNAME');
+        l.usuario_id       := sys_context(c_namespace, 'USUARIO_ID');
+        l.perfil           := sys_context(c_namespace, 'PERFIL');
+        l.admin_plataforma := sys_context(c_namespace, 'ADMIN_PLATAFORMA');
+        l.escritorio_id    := sys_context(c_namespace, 'ESCRITORIO_ID');
+        l.situacao         := sys_context(c_namespace, 'SITUACAO');
+        l.cliente_id       := sys_context(c_namespace, 'CLIENTE_ID');
+        l.protocolo_id     := sys_context(c_namespace, 'PROTOCOLO_ID');
+        l.link_id          := sys_context(c_namespace, 'LINK_ID');
+        return l;
+    end guardar;
+
+    procedure restaurar(p_contexto in t_contexto) is
+        procedure se_tem(p_attr in varchar2, p_valor in varchar2) is
+        begin
+            if p_valor is not null then
+                set_attr(p_attr, p_valor);
+            end if;
+        end se_tem;
+    begin
+        limpar_contexto;
+        se_tem('MODO',             p_contexto.modo);
+        se_tem('USERNAME',         p_contexto.username);
+        se_tem('USUARIO_ID',       p_contexto.usuario_id);
+        se_tem('PERFIL',           p_contexto.perfil);
+        se_tem('ADMIN_PLATAFORMA', p_contexto.admin_plataforma);
+        se_tem('ESCRITORIO_ID',    p_contexto.escritorio_id);
+        se_tem('SITUACAO',         p_contexto.situacao);
+        se_tem('CLIENTE_ID',       p_contexto.cliente_id);
+        se_tem('PROTOCOLO_ID',     p_contexto.protocolo_id);
+        se_tem('LINK_ID',          p_contexto.link_id);
+    end restaurar;
 end pkg_ecloud_ctx;
 /
 
