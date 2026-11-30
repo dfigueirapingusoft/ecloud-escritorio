@@ -785,6 +785,12 @@ declare
         t_pol('PROTOCOLO_INTERACAO', 'PKG_RTC_VPD.FN_PROTOCOLO'),
         t_pol('PROTOCOLO_ARQUIVO',   'PKG_RTC_VPD.FN_PROTOCOLO'),
         t_pol('PROTOCOLO_LINK',      'PKG_RTC_VPD.FN_ESCRITORIO'));
+        -- Consulta de CNPJ (01h_tabelas_cnpj.sql): CNPJ_CONSULTA não tem
+        -- política de propósito. É cache de dado público da Receita, comum a
+        -- todos os escritórios, sem ESCRITORIO_ID e sem registro de quem
+        -- consultou (isso fica em RTC_CHAMADA_LOG, que tem VPD); só
+        -- PKG_ECLOUD_CNPJ lê e grava. As colunas novas de CLIENTE seguem a
+        -- política VPD_CLIENTE.
     l_existe number;
 begin
     for i in 1 .. l_pols.count loop

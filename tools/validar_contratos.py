@@ -34,10 +34,13 @@ OPENAPI = {
     "ZAPI": json.loads((CONTRATOS / "openapi-zapi.json").read_text(encoding="utf-8")),
     # Focus NFe v2: os 5 métodos da NFS-e Nacional (PKG_FOCUS_API)
     "FOCUS": json.loads((CONTRATOS / "openapi-focus-nfsen.json").read_text(encoding="utf-8")),
+    # BrasilAPI: consulta de CNPJ do cadastro de clientes (PKG_ECLOUD_CNPJ)
+    "BRASILAPI": json.loads((CONTRATOS / "openapi-brasilapi-cnpj.json").read_text(encoding="utf-8")),
 }
 SPEC_SQL += (RAIZ / "db" / "03d_pacotes_spec_assinatura.sql").read_text(encoding="utf-8")
 TABELAS_SQL += (RAIZ / "db" / "01d_tabelas_assinatura.sql").read_text(encoding="utf-8")
 TABELAS_SQL += (RAIZ / "db" / "01f_tabelas_nfsen.sql").read_text(encoding="utf-8")
+TABELAS_SQL += (RAIZ / "db" / "01h_tabelas_cnpj.sql").read_text(encoding="utf-8")
 SPEC_NFSEN = (RAIZ / "db" / "03f_pacotes_spec_nfsen.sql").read_text(encoding="utf-8")
 
 falhas = []
@@ -90,6 +93,8 @@ METODO = {
     "c_path_focus_nfsen": ("FOCUS", "post"),
     # API de empresas (Token Master): POST e GET /empresas
     "c_path_focus_empresas": ("FOCUS", "post"),
+    # BrasilAPI: o CNPJ sem máscara vai depois da barra
+    "c_path_brasilapi_cnpj": ("BRASILAPI", "get", "/cnpj/v1/{cnpj}"),
 }
 
 # Caminhos filhos (constante + "/{id}") com método próprio.
@@ -185,6 +190,8 @@ PARAMS = [
     ("MIDIA", "/objetos/{chave}", "get", "exp"),
     ("MIDIA", "/objetos/{chave}", "get", "sig"),
     ("MIDIA", "/objetos/{chave}", "get", "nome"),
+    # CNPJ no caminho (PKG_ECLOUD_CNPJ.consultar)
+    ("BRASILAPI", "/cnpj/v1/{cnpj}", "get", "cnpj"),
 ]
 for servico, caminho, metodo, nome in PARAMS:
     op = OPENAPI[servico]["paths"].get(caminho, {}).get(metodo, {})
@@ -440,6 +447,17 @@ CAMPOS = [
     ]
 ] + [
     ("FOCUS", "ErroEmpresa", c) for c in ["codigo", "mensagem", "erros.codigo", "erros.mensagem", "erros.campo"]
+] + [
+    # BrasilAPI <- CNPJ (PKG_ECLOUD_CNPJ.consultar, campos de t_dados)
+    ("BRASILAPI", "CNPJ", c) for c in [
+        "cnpj", "razao_social", "nome_fantasia", "cep", "descricao_tipo_de_logradouro", "logradouro",
+        "numero", "complemento", "bairro", "uf", "codigo_municipio_ibge", "municipio", "ddd_telefone_1",
+        "email", "cnae_fiscal", "cnae_fiscal_descricao", "descricao_situacao_cadastral",
+        "data_situacao_cadastral", "opcao_pelo_simples", "opcao_pelo_mei",
+        "descricao_identificador_matriz_filial",
+    ]
+] + [
+    ("BRASILAPI", "ErrorMessage", c) for c in ["name", "message", "type"]
 ]
 
 for servico, raiz, caminho in CAMPOS:
@@ -493,6 +511,13 @@ if consts == st_focus:
 else:
     falha(f"C_ST_* diverge: contrato={sorted(st_focus)} spec={sorted(consts)}")
 
+sit = enum("BRASILAPI", "CNPJ", "descricao_situacao_cadastral")
+check = check_valores("cliente_situacao_cad_ck")
+if sit == check:
+    ok("CLIENTE.SITUACAO_CADASTRAL = enum descricao_situacao_cadastral da BrasilAPI")
+else:
+    falha(f"SITUACAO_CADASTRAL diverge: contrato={sorted(sit)} check={sorted(check)}")
+
 stc = None
 for p in OPENAPI["DANFSE"]["paths"]["/api/danfse"]["post"]["parameters"]:
     if p["name"] == "stc":
@@ -507,4 +532,4 @@ print()
 if falhas:
     print(f"{len(falhas)} falha(s).")
     sys.exit(1)
-print(f"Contratos validados: {len(declarados)} caminhos, {len(PARAMS)} parâmetros, {len(CAMPOS)} campos, 3 domínios.")
+print(f"Contratos validados: {len(declarados)} caminhos, {len(PARAMS)} parâmetros, {len(CAMPOS)} campos, 4 domínios.")

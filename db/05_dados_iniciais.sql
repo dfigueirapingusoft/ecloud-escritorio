@@ -96,7 +96,17 @@ using (
     select 'PROTOCOLO_REABERTURA_DIAS', '7', 'NUMERO',
            'Dias depois do encerramento em que o cliente ainda pode reabrir o protocolo' from dual union all
     select 'PROTOCOLO_APP_URL', null, 'URL',
-           'URL do app para os links dos avisos (ex.: https://<host>/ords/r/ecloud/ecloud), sem barra final' from dual
+           'URL do app para os links dos avisos (ex.: https://<host>/ords/r/ecloud/ecloud), sem barra final' from dual union all
+    -- Consulta de CNPJ no cadastro de clientes (docs/11-consulta-cnpj.md). A
+    -- BrasilAPI é pública e não tem chave (não há Web Credential).
+    select 'BRASILAPI_BASE_URL', 'https://brasilapi.com.br/api', 'URL',
+           'URL base da BrasilAPI (consulta de CNPJ do cadastro de clientes), sem barra final' from dual union all
+    select 'CNPJ_CACHE_DIAS', '30', 'NUMERO',
+           'Dias em que a resposta de um CNPJ encontrado fica no cache (a base da Receita na BrasilAPI é mensal)' from dual union all
+    select 'CNPJ_CACHE_404_HORAS', '24', 'NUMERO',
+           'Horas em que um CNPJ não encontrado fica no cache antes de consultar de novo' from dual union all
+    select 'CNPJ_TIMEOUT_SEG', '10', 'NUMERO',
+           'Tempo máximo de espera da consulta de CNPJ, em segundos (a pessoa espera na tela; a BrasilAPI desiste em 5 s)' from dual
 ) o
 on (d.chave = o.chave)
 when not matched then
