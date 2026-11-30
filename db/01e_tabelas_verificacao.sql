@@ -136,7 +136,7 @@ begin
     trocar_check('rtc_chamada_log', 'rtc_chamada_log_serv_ck',
                  q'[servico in ('REGIME','SIMPLES','DANFSE','MIDIA','STONE','ZAPI','FOCUS_HOM','FOCUS_PROD')]');
     trocar_check('rtc_chamada_log', 'rtc_chamada_log_ref_ck',
-                 q'[referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE')]');
+                 q'[referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE','PROTOCOLO_ARQUIVO','PROTOCOLO_NOTIF')]');
     politica_log(true);
 
     dbms_output.put_line('01e_tabelas_verificacao.sql: pré-cadastro e código de verificação verificados.');

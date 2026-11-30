@@ -43,9 +43,11 @@ português do Brasil.
 
 ```
 db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+ 01b_tabelas_rural.sql,
-           01c_tabelas_vitrine.sql, 01d_tabelas_assinatura.sql, 01e_tabelas_verificacao.sql, 01f_tabelas_nfsen.sql), 02_vpd.sql,
+           01c_tabelas_vitrine.sql, 01d_tabelas_assinatura.sql, 01e_tabelas_verificacao.sql, 01f_tabelas_nfsen.sql,
+           01g_tabelas_protocolo.sql), 02_vpd.sql,
            03_pacotes_spec.sql (+ 03b_pacotes_spec_rural.sql, 03c_pacotes_spec_vitrine.sql,
-           03d_pacotes_spec_assinatura.sql, 03e_pacotes_spec_verificacao.sql, 03f_pacotes_spec_nfsen.sql),
+           03d_pacotes_spec_assinatura.sql, 03e_pacotes_spec_verificacao.sql, 03f_pacotes_spec_nfsen.sql,
+           03g_pacotes_spec_protocolo.sql),
            04_views.sql, 05_dados_iniciais.sql,
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
            06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql), 07_primeiro_admin.sql,
@@ -58,6 +60,7 @@ docs/      01-arquitetura.md, 02-app-apex.md, 03-deploy.md, 04-escopo-agro.md (r
            07-autocadastro-assinatura.md (login próprio, planos e cobrança Stone; páginas 106-113 do app),
            08-verificacao-cadastro.md (código do cadastro por e-mail ou WhatsApp/Z-API),
            09-nfse-nacional-focus.md (emissão de NFS-e Nacional pela Focus NFe),
+           10-protocolo.md (protocolo escritório x cliente: portal, link mágico, arquivos no R2, avisos),
            contratos/ (OpenAPI, exemplos, lcdpr-leiaute-1.3.md, openapi-midia.json do Worker de mídia,
            openapi-stone.json = recorte da Pagar.me v5, openapi-zapi.json = recorte do send-text da Z-API,
            openapi-focus-nfsen.json = recorte dos 5 métodos da NFS-e Nacional da Focus NFe)
@@ -146,5 +149,11 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   Certificado A1 e senha só passam para a Focus; certificado, senha e tokens mascarados no log.
   Emissão assíncrona (202); o webhook (cadastrado à mão no painel, uma URL para a conta) só dispara a
   releitura (GET), roteada pelo `ref` da nota.
+* Protocolo: o cliente acessa por **portal com login e por link mágico** (decisão do Daniel em
+  30/11/2026). Portal = `USUARIO.PERFIL = 'CLIENTE'` com `CLIENTE_ID`; link = `PROTOCOLO_LINK` (só o
+  SHA-256 do token), trocado pela sessão do APEX em `PKG_ECLOUD_CTX.usar_link` (`MODO = LINK`). Para os
+  dois o VPD devolve 1=0 em toda tabela de negócio que não seja do protocolo (tabela nova com
+  `FN_ESCRITORIO` já nasce fechada; função de política nova precisa tratar `pkg_ecloud_ctx.is_portal`). Arquivos na pasta privada
+  `protocolos/` do Worker de mídia, download só por link assinado (`POST /links`).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).

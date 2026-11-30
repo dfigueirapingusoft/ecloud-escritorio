@@ -2,7 +2,8 @@
 -- testes/fase1_vpd.sql
 -- Teste do isolamento multi-escritório (VPD) e das constraints principais.
 -- Cria dados de teste com prefixo de CNPJ fictício, verifica e APAGA tudo no
--- final (rollback). Não deixa resíduo.
+-- final (rollback). Não deixa resíduo (as falhas de link mágico, gravadas em
+-- transação autônoma, são apagadas no fim).
 --
 -- Executar conectado como o schema da aplicação:
 --   SQL> @db/testes/fase1_vpd.sql
@@ -51,6 +52,26 @@ declare
     l_nfs_a   number;
     l_nfs_b   number;
     l_avi     number;
+    -- protocolo e portal do cliente (01g_tabelas_protocolo.sql)
+    l_cli_a2  number;
+    l_ast_a   number;
+    l_ast_int number;
+    l_por_a   number;
+    l_pro_1   number;
+    l_pro_4   number;
+    l_pro_2   number;
+    l_pro_b   number;
+    l_int_1   number;
+    l_lnk     number;
+    -- token fictício do link mágico (64 hex); a tabela só guarda o SHA-256
+    c_token   constant varchar2(64) := rpad('ab', 64, 'c0');
+    l_tabelas_protocolo t_nomes := t_nomes(
+        'PROTOCOLO_ASSUNTO','PROTOCOLO_NUMERACAO','PROTOCOLO','PROTOCOLO_INTERACAO',
+        'PROTOCOLO_ARQUIVO','PROTOCOLO_LINK','PROTOCOLO_NOTIFICACAO');
+    -- tabelas de negócio que o portal do cliente nunca enxerga
+    l_fechadas_portal t_nomes := t_nomes(
+        'SIMULACAO','DANFSE','RTC_CHAMADA_LOG','ASSINATURA','ASSINATURA_FATURA','NFSEN_EMITENTE',
+        'NFSEN_NOTA','USUARIO_SENHA_TOKEN','LIVRO_CAIXA','CONTA_BANCARIA','IMOVEL_RURAL');
     type t_nomes is table of varchar2(30);
     l_tabelas_rurais t_nomes := t_nomes(
         'IMOVEL_RURAL','IMOVEL_CONTRAPARTE','CENTRO_CUSTO','CONTA_BANCARIA',
@@ -77,6 +98,15 @@ declare
         if not p_ok then l_falhas := l_falhas + 1; end if;
     end confere;
 
+    -- USAR_LINK conta as falhas em transação autônoma (sobrevivem ao
+    -- rollback): apaga as dos IPs de teste, também de forma autônoma.
+    procedure limpar_falhas_link is
+        pragma autonomous_transaction;
+    begin
+        delete from protocolo_link_falha where ip in ('198.51.100.7', '203.0.113.9');
+        commit;
+    end limpar_falhas_link;
+
     function espera_erro(p_sql in varchar2, p_ora in number) return boolean is
     begin
         execute immediate p_sql;
@@ -87,6 +117,7 @@ declare
     end espera_erro;
 begin
     savepoint inicio_teste;
+    limpar_falhas_link;
 
     ----------------------------------------------------------------------------
     -- Preparação: contexto de sistema enxerga e grava em qualquer escritório
@@ -677,10 +708,218 @@ begin
     end loop;
 
     ----------------------------------------------------------------------------
+    -- Protocolo e portal do cliente (01g_tabelas_protocolo.sql)
+    ----------------------------------------------------------------------------
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    insert into cliente (escritorio_id, cnpj, razao_social, uf, municipio_ibge, regime)
+    values (l_esc_a, '11222333000181', 'Outro cliente do A', 'RS', 4314902, 'REGULAR')
+    returning cliente_id into l_cli_a2;
+
+    insert into usuario (escritorio_id, username, nome, email, perfil, cliente_id, celular, notificar_whatsapp)
+    values (l_esc_a, 'teste_portal_a', 'Pessoa do Cliente A', 'portal@teste.local', 'CLIENTE', l_cli_a, '(51) 99999-0000', 'S')
+    returning usuario_id into l_por_a;
+    select count(*) into l_qtd from usuario where usuario_id = l_por_a and celular = '51999990000';
+    confere('trigger deixa o celular só com dígitos', l_qtd = 1);
+    confere('perfil CLIENTE sem cliente é rejeitado (ORA-02290)',
+        espera_erro('insert into usuario (escritorio_id, username, nome, email, perfil) values ('
+                    || l_esc_a || q'[, 'TESTE_SEM_CLI', 'x', 'x1@teste.local', 'CLIENTE')]', -2290));
+    confere('perfil do escritório com cliente é rejeitado (ORA-02290)',
+        espera_erro('insert into usuario (escritorio_id, username, nome, email, perfil, cliente_id) values ('
+                    || l_esc_a || q'[, 'TESTE_CTD_CLI', 'x', 'x2@teste.local', 'CONTADOR', ]' || l_cli_a || ')', -2290));
+    confere('pessoa do portal com cliente de outro escritório é rejeitada (ORA-02291)',
+        espera_erro('insert into usuario (escritorio_id, username, nome, email, perfil, cliente_id) values ('
+                    || l_esc_a || q'[, 'TESTE_CLI_B', 'x', 'x3@teste.local', 'CLIENTE', ]' || l_cli_b || ')', -2291));
+    confere('WhatsApp sem celular é rejeitado (ORA-02290)',
+        espera_erro('insert into usuario (escritorio_id, username, nome, email, perfil, cliente_id, notificar_whatsapp) values ('
+                    || l_esc_a || q'[, 'TESTE_SEM_CEL', 'x', 'x4@teste.local', 'CLIENTE', ]' || l_cli_a || q'[, 'S')]', -2290));
+
+    insert into protocolo_assunto (escritorio_id, nome, prazo_dias)
+    values (l_esc_a, ' Documentos do mês ', 5)
+    returning assunto_id into l_ast_a;
+    insert into protocolo_assunto (escritorio_id, nome, visivel_cliente)
+    values (l_esc_a, 'Interno', 'N')
+    returning assunto_id into l_ast_int;
+    confere('assunto com o mesmo nome no escritório é rejeitado (ORA-00001)',
+        espera_erro('insert into protocolo_assunto (escritorio_id, nome) values (' || l_esc_a || q'[, 'DOCUMENTOS DO MÊS')]', -1));
+
+    insert into protocolo (escritorio_id, ano, sequencial, cliente_id, assunto_id, titulo, origem)
+    values (l_esc_a, 2026, 1, l_cli_a, l_ast_a, 'Documentos de novembro', 'ESCRITORIO')
+    returning protocolo_id into l_pro_1;
+    insert into protocolo (escritorio_id, ano, sequencial, cliente_id, titulo, origem, aberto_por_id)
+    values (l_esc_a, 2026, 2, l_cli_a, 'Certidão negativa', 'CLIENTE', l_por_a)
+    returning protocolo_id into l_pro_4;
+    insert into protocolo (escritorio_id, ano, sequencial, cliente_id, titulo, origem)
+    values (l_esc_a, 2026, 3, l_cli_a2, 'Admissão', 'ESCRITORIO')
+    returning protocolo_id into l_pro_2;
+    insert into protocolo (escritorio_id, ano, sequencial, cliente_id, titulo, origem)
+    values (l_esc_b, 2026, 1, l_cli_b, 'Protocolo do B', 'ESCRITORIO')
+    returning protocolo_id into l_pro_b;
+    select count(*) into l_qtd from protocolo where protocolo_id = l_pro_1 and numero = '2026/000001';
+    confere('número do protocolo no formato 2026/000001', l_qtd = 1);
+    confere('número repetido no escritório e ano é rejeitado (ORA-00001)',
+        espera_erro('insert into protocolo (escritorio_id, ano, sequencial, cliente_id, titulo, origem) values ('
+                    || l_esc_a || ', 2026, 1, ' || l_cli_a || q'[, 'x', 'ESCRITORIO')]', -1));
+    confere('protocolo para cliente de outro escritório é rejeitado (ORA-02291)',
+        espera_erro('insert into protocolo (escritorio_id, ano, sequencial, cliente_id, titulo, origem) values ('
+                    || l_esc_a || ', 2026, 9, ' || l_cli_b || q'[, 'x', 'ESCRITORIO')]', -2291));
+
+    insert into protocolo_interacao (escritorio_id, protocolo_id, tipo, texto, autor_lado)
+    values (l_esc_a, l_pro_1, 'ABERTURA', 'Envie os extratos de novembro.', 'ESCRITORIO')
+    returning interacao_id into l_int_1;
+    insert into protocolo_interacao (escritorio_id, protocolo_id, tipo, texto, visivel_cliente, autor_lado)
+    values (l_esc_a, l_pro_1, 'NOTA_INTERNA', 'Cliente costuma atrasar.', 'N', 'ESCRITORIO');
+    confere('nota interna visível ao cliente é rejeitada (ORA-02290)',
+        espera_erro('insert into protocolo_interacao (escritorio_id, protocolo_id, tipo, texto, visivel_cliente, autor_lado) values ('
+                    || l_esc_a || ', ' || l_pro_1 || q'[, 'NOTA_INTERNA', 'x', 'S', 'ESCRITORIO')]', -2290));
+
+    insert into protocolo_arquivo (escritorio_id, protocolo_id, interacao_id, nome_original, extensao, content_type,
+                                   bytes, sha256, chave_r2, lado)
+    values (l_esc_a, l_pro_1, l_int_1, 'Relação de documentos.pdf', 'pdf', 'application/pdf', 1024, rpad('a', 64, 'b'),
+            'protocolos/' || l_esc_a || '/' || l_pro_1 || '/' || rpad('0', 32, 'f') || '.pdf', 'ESCRITORIO');
+    insert into protocolo_arquivo (escritorio_id, protocolo_id, interacao_id, nome_original, extensao, content_type,
+                                   bytes, sha256, chave_r2, lado, visivel_cliente)
+    values (l_esc_a, l_pro_1, l_int_1, 'planilha interna.xlsx', 'xlsx', 'application/octet-stream', 2048, rpad('c', 64, 'd'),
+            'protocolos/' || l_esc_a || '/' || l_pro_1 || '/' || rpad('1', 32, 'e') || '.xlsx', 'ESCRITORIO', 'N');
+    confere('chave do R2 com o nome original é rejeitada (ORA-02290)',
+        espera_erro('insert into protocolo_arquivo (escritorio_id, protocolo_id, interacao_id, nome_original, extensao, content_type, '
+                    || 'bytes, sha256, chave_r2, lado) values (' || l_esc_a || ', ' || l_pro_1 || ', ' || l_int_1
+                    || q'[, 'a.pdf', 'pdf', 'application/pdf', 1, ']' || rpad('a', 64, 'b')
+                    || q'[', 'protocolos/1/1/Relatório final.pdf', 'ESCRITORIO')]', -2290));
+
+    insert into protocolo_notificacao (escritorio_id, protocolo_id, interacao_id, evento, canal, lado_destino, usuario_id, destino)
+    values (l_esc_a, l_pro_1, l_int_1, 'ABERTURA', 'EMAIL', 'CLIENTE', l_por_a, 'portal@teste.local');
+
+    insert into protocolo_link (escritorio_id, protocolo_id, usuario_id, canal, destino, token_hash, expira_em)
+    values (l_esc_a, l_pro_1, l_por_a, 'EMAIL', 'portal@teste.local',
+            rawtohex(standard_hash(lower(c_token), 'SHA256')), systimestamp + interval '7' day)
+    returning link_id into l_lnk;
+
+    -- escritório A
+    pkg_ecloud_ctx.definir_contexto('teste_contador_a');
+    select count(*) into l_qtd from protocolo;
+    confere('A vê os próprios protocolos (3)', l_qtd = 3);
+    select count(*) into l_qtd from protocolo_interacao where protocolo_id = l_pro_1;
+    confere('A vê a nota interna (2 interações)', l_qtd = 2);
+    select count(*) into l_qtd from protocolo_assunto;
+    confere('A vê os 2 assuntos', l_qtd = 2);
+    select count(*) into l_qtd from usuario where username = 'TESTE_PORTAL_A';
+    confere('A vê a pessoa do portal do seu cliente', l_qtd = 1);
+    confere('A não apaga a linha do tempo (ORA-20191)',
+        espera_erro('delete from protocolo_interacao where interacao_id = ' || l_int_1, -20191));
+    update protocolo set titulo = 'alterado' where protocolo_id = l_pro_b;
+    confere('A não altera protocolo de B (0 linhas)', sql%rowcount = 0);
+
+    -- escritório B
+    pkg_ecloud_ctx.definir_contexto('TESTE_ADMIN_B');
+    select count(*) into l_qtd from protocolo;
+    confere('B vê só o próprio protocolo (1)', l_qtd = 1);
+    select count(*) into l_qtd from protocolo_link;
+    confere('B não vê links de A', l_qtd = 0);
+
+    -- portal: pessoa do cliente A (perfil CLIENTE)
+    pkg_ecloud_ctx.definir_contexto('teste_portal_a');
+    confere('portal: contexto com o cliente', pkg_ecloud_ctx.cliente_id = l_cli_a);
+    confere('portal: is_portal', pkg_ecloud_ctx.is_portal);
+    select count(*) into l_qtd from protocolo;
+    confere('portal vê só os protocolos do próprio cliente (2)', l_qtd = 2);
+    select count(*) into l_qtd from protocolo where protocolo_id = l_pro_2;
+    confere('portal não vê protocolo de outro cliente do escritório', l_qtd = 0);
+    select count(*) into l_qtd from protocolo_interacao;
+    confere('portal não vê nota interna (1 interação)', l_qtd = 1);
+    select count(*) into l_qtd from protocolo_arquivo;
+    confere('portal não vê arquivo interno (1 arquivo)', l_qtd = 1);
+    select count(*) into l_qtd from protocolo_assunto;
+    confere('portal vê só o assunto visível (1)', l_qtd = 1);
+    select count(*) into l_qtd from protocolo_notificacao;
+    confere('portal não lê a fila de avisos', l_qtd = 0);
+    select count(*) into l_qtd from protocolo_link;
+    confere('portal não vê links', l_qtd = 0);
+    select count(*) into l_qtd from cliente;
+    confere('portal vê só o próprio cadastro de cliente (1)', l_qtd = 1);
+    select count(*) into l_qtd from usuario;
+    confere('portal vê só a própria conta (1)', l_qtd = 1);
+    select count(*) into l_qtd from escritorio;
+    confere('portal vê o próprio escritório (1)', l_qtd = 1);
+    for i in 1 .. l_fechadas_portal.count loop
+        confere('portal: 0 linhas em ' || l_fechadas_portal(i), contar(l_fechadas_portal(i)) = 0);
+    end loop;
+
+    insert into protocolo_notificacao (protocolo_id, evento, canal, lado_destino, destino)
+    values (l_pro_1, 'MENSAGEM', 'EMAIL', 'ESCRITORIO', 'a@teste.local');
+    confere('portal enfileira aviso do próprio protocolo', sql%rowcount = 1);
+    confere('portal não enfileira aviso de protocolo de outro cliente (ORA-28115)',
+        espera_erro('insert into protocolo_notificacao (protocolo_id, evento, canal, lado_destino, destino) values ('
+                    || l_pro_2 || q'[, 'MENSAGEM', 'EMAIL', 'ESCRITORIO', 'a@teste.local')]', -28115));
+    confere('portal não abre protocolo para outro cliente (ORA-28115)',
+        espera_erro('insert into protocolo (ano, sequencial, cliente_id, titulo, origem) values (2026, 8, '
+                    || l_cli_a2 || q'[, 'x', 'CLIENTE')]', -28115));
+    insert into protocolo_interacao (protocolo_id, tipo, texto, autor_id, autor_lado)
+    values (l_pro_1, 'MENSAGEM', 'Segue o extrato.', l_por_a, 'CLIENTE');
+    confere('portal responde o próprio protocolo', sql%rowcount = 1);
+    confere('portal não grava nota interna (ORA-02290)',
+        espera_erro('insert into protocolo_interacao (protocolo_id, tipo, texto, visivel_cliente, autor_lado) values ('
+                    || l_pro_1 || q'[, 'NOTA_INTERNA', 'x', 'N', 'CLIENTE')]', -2290));
+    update protocolo set situacao = 'EM_ANDAMENTO' where protocolo_id = l_pro_1;
+    confere('portal volta o protocolo para EM_ANDAMENTO', sql%rowcount = 1);
+    confere('portal não troca o responsável (ORA-20190)',
+        espera_erro('update protocolo set responsavel_id = ' || l_por_a || ' where protocolo_id = ' || l_pro_1, -20190));
+    confere('portal não encerra o protocolo (ORA-20190)',
+        espera_erro(q'[update protocolo set situacao = 'ENCERRADO', encerrado_em = systimestamp where protocolo_id = ]' || l_pro_1, -20190));
+    confere('portal não altera a linha do tempo (ORA-20191)',
+        espera_erro(q'[update protocolo_interacao set texto = 'x' where interacao_id = ]' || l_int_1, -20191));
+    confere('portal não altera o cadastro do cliente (ORA-20190)',
+        espera_erro(q'[update cliente set razao_social = 'x' where cliente_id = ]' || l_cli_a, -20190));
+    confere('portal não troca o próprio perfil (ORA-20190)',
+        espera_erro(q'[update usuario set perfil = 'ADMINISTRADOR', cliente_id = null where usuario_id = ]' || l_por_a, -20190));
+    confere('portal não remove arquivo do escritório (ORA-20190)',
+        espera_erro(q'[update protocolo_arquivo set situacao = 'REMOVIDO', removido_em = systimestamp where lado = 'ESCRITORIO']', -20190));
+    confere('portal não cria assunto (ORA-20190)',
+        espera_erro(q'[insert into protocolo_assunto (nome) values ('invasor')]', -20190));
+
+    -- link mágico (no script não há sessão do APEX: USAR_LINK define o contexto direto)
+    pkg_ecloud_ctx.limpar_contexto;
+    confere('link: token mal formado é recusado (ORA-20196)',
+        espera_erro(q'[declare n number; begin n := pkg_ecloud_ctx.usar_link('xyz', '198.51.100.7'); end;]', -20196));
+    confere('link: token desconhecido é recusado (ORA-20196)',
+        espera_erro(q'[declare n number; begin n := pkg_ecloud_ctx.usar_link(']' || rpad('f', 64, 'e')
+                    || q'[', '198.51.100.7'); end;]', -20196));
+    confere('link: falha recusada não deixa contexto de sistema', not pkg_ecloud_ctx.is_sistema);
+    confere('link: token válido abre o protocolo certo', pkg_ecloud_ctx.usar_link(upper(c_token), '198.51.100.7') = l_pro_1);
+    confere('link: contexto LINK', pkg_ecloud_ctx.is_link and pkg_ecloud_ctx.is_portal);
+    select count(*) into l_qtd from protocolo;
+    confere('link vê só o seu protocolo (1)', l_qtd = 1);
+    select count(*) into l_qtd from protocolo_interacao where visivel_cliente = 'N';
+    confere('link não vê nota interna', l_qtd = 0);
+    select count(*) into l_qtd from usuario;
+    confere('link não vê contas (0)', l_qtd = 0);
+    select count(*) into l_qtd from cliente;
+    confere('link vê só o próprio cadastro de cliente (1)', l_qtd = 1);
+    confere('link: 0 linhas em SIMULACAO', contar('simulacao') = 0);
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    select count(*) into l_qtd from protocolo_link where link_id = l_lnk and usos = 1 and ultimo_ip = '198.51.100.7';
+    confere('link: uso registrado (usos e IP)', l_qtd = 1);
+    update protocolo_link set revogado_em = systimestamp where link_id = l_lnk;
+    pkg_ecloud_ctx.limpar_contexto;
+    confere('link revogado é recusado (ORA-20196)',
+        espera_erro(q'[declare n number; begin n := pkg_ecloud_ctx.usar_link(']' || c_token || q'[', '198.51.100.7'); end;]', -20196));
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    insert into protocolo_link_falha (ip)
+    select '203.0.113.9' from dual connect by level <= pkg_ecloud_ctx.c_link_falhas_ip_hora;
+    pkg_ecloud_ctx.limpar_contexto;
+    confere('link: IP com muitas falhas é barrado (ORA-20197)',
+        espera_erro(q'[declare n number; begin n := pkg_ecloud_ctx.usar_link(']' || c_token || q'[', '203.0.113.9'); end;]', -20197));
+
+    pkg_ecloud_ctx.limpar_contexto;
+    for i in 1 .. l_tabelas_protocolo.count loop
+        confere('sem contexto: 0 linhas em ' || l_tabelas_protocolo(i), contar(l_tabelas_protocolo(i)) = 0);
+    end loop;
+
+    ----------------------------------------------------------------------------
     -- Limpeza
     ----------------------------------------------------------------------------
     pkg_ecloud_ctx.limpar_contexto;
     rollback to inicio_teste;
+    limpar_falhas_link;
 
     if l_falhas = 0 then
         dbms_output.put_line('fase1_vpd: SUCESSO');
@@ -691,6 +930,7 @@ exception
     when others then
         pkg_ecloud_ctx.limpar_contexto;
         rollback to inicio_teste;
+        limpar_falhas_link;
         raise;
 end;
 /

@@ -15,6 +15,11 @@
 --      a SELECT/INSERT/UPDATE/DELETE, com update_check (não deixa gravar linha
 --      de outro escritório). Sem contexto o predicado é 1=0 (falha fechada).
 --   4. Jobs do DBMS_SCHEDULER usam PKG_ECLOUD_CTX.definir_contexto_sistema.
+--   5. Portal do cliente (módulo Protocolo, docs/10-protocolo.md): o perfil
+--      CLIENTE (USUARIO.CLIENTE_ID) e o link mágico (MODO = LINK, ligado à
+--      sessão do APEX por USAR_LINK) só enxergam as tabelas do protocolo,
+--      e só as linhas do próprio cliente; todas as outras tabelas de
+--      negócio devolvem 1=0 para eles (falha fechada).
 --
 -- Pré-requisito: 00_pre_requisitos.sql (EXECUTE em DBMS_RLS e CREATE ANY CONTEXT).
 -- Idempotente: recria o contexto/pacotes e substitui as políticas.
@@ -36,11 +41,18 @@ as
     c_modo_apex           constant varchar2(10) := 'APEX';     -- requisição do APEX
     c_modo_script         constant varchar2(10) := 'SCRIPT';   -- SQLcl/SQL*Plus/testes
     c_modo_sistema        constant varchar2(10) := 'SISTEMA';  -- jobs do scheduler
+    c_modo_link           constant varchar2(10) := 'LINK';     -- link mágico do protocolo
 
     -- Perfis (USUARIO.PERFIL)
     c_perfil_admin        constant varchar2(20) := 'ADMINISTRADOR';
     c_perfil_contador     constant varchar2(20) := 'CONTADOR';
     c_perfil_assistente   constant varchar2(20) := 'ASSISTENTE';
+    c_perfil_cliente      constant varchar2(20) := 'CLIENTE';     -- portal do cliente
+
+    -- Link mágico (USAR_LINK)
+    c_err_link            constant number      := -20196;  -- inválido, vencido ou revogado
+    c_err_link_limite     constant number      := -20197;  -- muitas tentativas do mesmo IP
+    c_link_falhas_ip_hora constant pls_integer := 10;
 
     ----------------------------------------------------------------------------
     -- Define o contexto do usuário logado.
@@ -66,6 +78,20 @@ as
     ----------------------------------------------------------------------------
     procedure trocar_escritorio(p_escritorio_id in number);
 
+    ----------------------------------------------------------------------------
+    -- Link mágico do protocolo (página pública). Confere o token (SHA-256 em
+    -- PROTOCOLO_LINK.TOKEN_HASH), que precisa estar dentro da validade, sem
+    -- revogação, e o protocolo não pode estar CANCELADO. Liga o link à sessão
+    -- do APEX atual (APEX$SESSION.APP_SESSION) e define o contexto LINK:
+    -- ESCRITORIO_ID, CLIENTE_ID, PROTOCOLO_ID e LINK_ID. Nas requisições
+    -- seguintes DEFINIR_CONTEXTO acha a ligação sozinho, então a página tira
+    -- o token da URL. Devolve o PROTOCOLO_ID.
+    -- Erros: -20196 token inválido/vencido/revogado (a falha é contada por
+    -- IP); -20197 mais de C_LINK_FALHAS_IP_HORA falhas do IP na última hora.
+    -- Grava (USOS, ULTIMO_USO_EM, ULTIMO_IP); não faz commit.
+    ----------------------------------------------------------------------------
+    function usar_link(p_token in varchar2, p_ip in varchar2 default null) return number;
+
     -- Remove todos os atributos (Cleanup PL/SQL Code do APEX).
     procedure limpar_contexto;
 
@@ -77,6 +103,12 @@ as
     function modo              return varchar2;
     function is_admin_plataforma return boolean;
     function is_sistema        return boolean;
+    function cliente_id        return number;   -- perfil CLIENTE e modo LINK
+    function protocolo_id      return number;   -- só no modo LINK
+    function link_id           return number;   -- só no modo LINK
+    function is_link           return boolean;
+    -- true para o portal do cliente: perfil CLIENTE ou modo LINK.
+    function is_portal         return boolean;
 
     -- Situação da assinatura do escritório do contexto (ESCRITORIO.SITUACAO:
     -- TESTE, ATIVO, SUSPENSO ou CANCELADO). Nula sem escritório.
@@ -100,6 +132,60 @@ as
         dbms_session.clear_all_context(c_namespace);
     end limpar_contexto;
 
+    -- Contexto LINK a partir de um link já validado. Escritório inativo:
+    -- fica sem contexto (as políticas devolvem 1=0).
+    procedure aplicar_link(p_link_id in number, p_escritorio_id in number,
+                           p_protocolo_id in number, p_cliente_id in number) is
+    begin
+        limpar_contexto;
+        set_attr('MODO',          c_modo_link);
+        set_attr('ESCRITORIO_ID', to_char(p_escritorio_id));
+        set_attr('CLIENTE_ID',    to_char(p_cliente_id));
+        set_attr('PROTOCOLO_ID',  to_char(p_protocolo_id));
+        set_attr('LINK_ID',       to_char(p_link_id));
+    end aplicar_link;
+
+    -- Procura o link ligado à sessão do APEX atual. As tabelas têm VPD e a
+    -- página é pública: a leitura roda num contexto de sistema provisório,
+    -- desfeito antes de sair (inclusive em erro).
+    procedure contexto_link_da_sessao is
+        l_sessao  number := to_number(sys_context('APEX$SESSION', 'APP_SESSION'));
+        l_link    protocolo_link.link_id%type;
+        l_esc     protocolo_link.escritorio_id%type;
+        l_prot    protocolo_link.protocolo_id%type;
+        l_cli     protocolo.cliente_id%type;
+    begin
+        if l_sessao is null then
+            return;
+        end if;
+        set_attr('MODO', c_modo_sistema);
+        begin
+            select l.link_id, l.escritorio_id, l.protocolo_id, p.cliente_id
+              into l_link, l_esc, l_prot, l_cli
+              from protocolo_link l
+              join protocolo p   on p.protocolo_id = l.protocolo_id
+              join escritorio e  on e.escritorio_id = l.escritorio_id
+             where l.apex_session_id = l_sessao
+               and l.revogado_em is null
+               and l.expira_em > systimestamp
+               and p.situacao <> 'CANCELADO'
+               and e.ativo = 'S'
+             order by l.ultimo_uso_em desc
+             fetch first 1 row only;
+        exception
+            when no_data_found then
+                limpar_contexto;
+                set_attr('MODO', c_modo_apex);
+                return;
+        end;
+        aplicar_link(l_link, l_esc, l_prot, l_cli);
+    exception
+        when others then
+            limpar_contexto;
+            set_attr('MODO', c_modo_apex);
+            raise;
+    end contexto_link_da_sessao;
+
     procedure definir_contexto(
         p_username          in varchar2 default null,
         p_registrar_acesso  in boolean  default false)
@@ -121,6 +207,10 @@ as
 
         set_attr('MODO', l_modo);
         if l_username is null or l_username = 'NOBODY' then
+            -- página pública: pode haver um link mágico ligado a esta sessão
+            if l_modo = c_modo_apex then
+                contexto_link_da_sessao;
+            end if;
             return;
         end if;
 
@@ -145,6 +235,27 @@ as
         set_attr('PERFIL',           l_usuario.perfil);
         set_attr('ADMIN_PLATAFORMA', l_usuario.admin_plataforma);
         set_attr('ESCRITORIO_ID',    to_char(l_usuario.escritorio_id));
+
+        -- Portal do cliente: o cliente precisa estar ativo (a política de
+        -- CLIENTE libera só a linha de CLIENTE_ID para esse perfil).
+        if l_usuario.perfil = c_perfil_cliente then
+            set_attr('CLIENTE_ID', to_char(l_usuario.cliente_id));
+            declare
+                l_cli_ativo cliente.ativo%type;
+            begin
+                select c.ativo into l_cli_ativo
+                  from cliente c
+                 where c.cliente_id = l_usuario.cliente_id;
+                if l_cli_ativo <> 'S' then
+                    raise no_data_found;
+                end if;
+            exception
+                when no_data_found then
+                    limpar_contexto;
+                    set_attr('MODO', l_modo);
+                    return;
+            end;
+        end if;
 
         declare
             l_ativo    escritorio.ativo%type;
@@ -179,6 +290,78 @@ as
             set_attr('ESCRITORIO_ID', to_char(p_escritorio_id));
         end if;
     end definir_contexto_sistema;
+
+    function usar_link(p_token in varchar2, p_ip in varchar2 default null) return number is
+        l_modo_antes varchar2(10) := nvl(modo, c_modo_apex);
+        l_hash       varchar2(64);
+        l_falhas     number;
+        l_link       protocolo_link.link_id%type;
+        l_esc        protocolo_link.escritorio_id%type;
+        l_prot       protocolo_link.protocolo_id%type;
+        l_cli        protocolo.cliente_id%type;
+
+        -- falha contada em transação autônoma: vale mesmo se a página desfizer
+        procedure registrar_falha is
+            pragma autonomous_transaction;
+        begin
+            insert into protocolo_link_falha (ip) values (substr(p_ip, 1, 45));
+            commit;
+        end registrar_falha;
+    begin
+        select count(*) into l_falhas
+          from protocolo_link_falha
+         where ip = substr(p_ip, 1, 45)
+           and criado_em > systimestamp - interval '1' hour;
+        if l_falhas >= c_link_falhas_ip_hora then
+            raise_application_error(c_err_link_limite,
+                'Muitas tentativas com links inválidos. Aguarde uma hora ou peça um link novo ao escritório.');
+        end if;
+
+        -- token: 64 caracteres hexadecimais; STANDARD_HASH não depende de DBMS_CRYPTO
+        if p_token is null or not regexp_like(p_token, '^[0-9A-Fa-f]{64}$') then
+            registrar_falha;
+            raise_application_error(c_err_link, 'Este link não é válido. Peça um link novo ao escritório.');
+        end if;
+        select rawtohex(standard_hash(lower(p_token), 'SHA256')) into l_hash from dual;
+
+        set_attr('MODO', c_modo_sistema);
+        begin
+            select l.link_id, l.escritorio_id, l.protocolo_id, p.cliente_id
+              into l_link, l_esc, l_prot, l_cli
+              from protocolo_link l
+              join protocolo p   on p.protocolo_id = l.protocolo_id
+              join escritorio e  on e.escritorio_id = l.escritorio_id
+             where l.token_hash = l_hash
+               and l.revogado_em is null
+               and l.expira_em > systimestamp
+               and p.situacao <> 'CANCELADO'
+               and e.ativo = 'S';
+        exception
+            when no_data_found then
+                limpar_contexto;
+                set_attr('MODO', l_modo_antes);
+                registrar_falha;
+                raise_application_error(c_err_link,
+                    'Este link venceu ou não vale mais. Entre no portal ou peça um link novo ao escritório.');
+        end;
+
+        update protocolo_link
+           set usos            = usos + 1,
+               ultimo_uso_em   = systimestamp,
+               ultimo_ip       = substr(p_ip, 1, 45),
+               apex_session_id = to_number(sys_context('APEX$SESSION', 'APP_SESSION'))
+         where link_id = l_link;
+
+        aplicar_link(l_link, l_esc, l_prot, l_cli);
+        return l_prot;
+    exception
+        when others then
+            if modo = c_modo_sistema then
+                limpar_contexto;
+                set_attr('MODO', l_modo_antes);
+            end if;
+            raise;
+    end usar_link;
 
     procedure trocar_escritorio(p_escritorio_id in number) is
         l_existe number;
@@ -228,6 +411,32 @@ as
         return sys_context(c_namespace, 'MODO') = c_modo_sistema;
     end is_sistema;
 
+    function cliente_id return number is
+    begin
+        return to_number(sys_context(c_namespace, 'CLIENTE_ID'));
+    end cliente_id;
+
+    function protocolo_id return number is
+    begin
+        return to_number(sys_context(c_namespace, 'PROTOCOLO_ID'));
+    end protocolo_id;
+
+    function link_id return number is
+    begin
+        return to_number(sys_context(c_namespace, 'LINK_ID'));
+    end link_id;
+
+    function is_link return boolean is
+    begin
+        return sys_context(c_namespace, 'MODO') = c_modo_link;
+    end is_link;
+
+    function is_portal return boolean is
+    begin
+        return sys_context(c_namespace, 'PERFIL') = c_perfil_cliente
+            or sys_context(c_namespace, 'MODO') = c_modo_link;
+    end is_portal;
+
     function situacao_escritorio return varchar2 is
     begin
         return sys_context(c_namespace, 'SITUACAO');
@@ -249,21 +458,26 @@ create or replace package pkg_rtc_vpd
 authid definer
 as
     -- CLIENTE, SIMULACAO, SIMULACAO_ITEM, SIMULACAO_ITEM_ERRO, DANFSE e as
-    -- tabelas do módulo A (IMOVEL_RURAL ... LCDPR_ARQUIVO), NFSEN_EMITENTE e NFSEN_NOTA
+    -- tabelas do módulo A (IMOVEL_RURAL ... LCDPR_ARQUIVO), NFSEN_EMITENTE,
+    -- NFSEN_NOTA, USUARIO_SENHA_TOKEN e PROTOCOLO_LINK.
+    -- Portal do cliente (perfil CLIENTE ou link mágico): 1=0, exceto em
+    -- CLIENTE, onde vê só a própria linha.
     function fn_escritorio(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 
     -- ESCRITORIO, ASSINATURA e ASSINATURA_FATURA: admin da plataforma vê
-    -- todos; usuário vê só o seu.
+    -- todos; usuário vê só o seu. Portal do cliente: só a linha do próprio
+    -- ESCRITORIO (nome no cabeçalho); assinatura e faturas, nada.
     function fn_tabela_escritorio(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 
     -- USUARIO: admin da plataforma vê todos; demais veem o próprio escritório
-    -- e sempre a própria linha (necessário para montar o contexto).
+    -- e sempre a própria linha (necessário para montar o contexto). Perfil
+    -- CLIENTE: só a própria linha; link mágico: nada.
     function fn_usuario(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 
     -- RTC_CHAMADA_LOG, ASSINATURA_WEBHOOK, CADASTRO_VERIFICACAO e NFSEN_AVISO: escritório vê
     -- o seu; linhas sem escritório (jobs, teste de conexão, aviso ainda não
     -- processado, pré-cadastro) só
-    -- para o admin da plataforma e o sistema.
+    -- para o admin da plataforma e o sistema. Portal do cliente: nada.
     function fn_log(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 
     -- DEPOIMENTO, leitura (SELECT): o APROVADO é público, porque a tela de
@@ -275,6 +489,23 @@ as
     -- admin da plataforma grava em qualquer um (aprovar/reprovar/remover).
     -- Sem contexto: nada (falha fechada).
     function fn_depoimento_escrita(p_schema in varchar2, p_objeto in varchar2) return varchar2;
+
+    -- Tabelas do protocolo (01g_tabelas_protocolo.sql). Escritório: as suas
+    -- linhas. Portal do cliente:
+    --   PROTOCOLO            cliente_id do contexto (link: só o PROTOCOLO_ID)
+    --   PROTOCOLO_INTERACAO  visivel_cliente = 'S' dos protocolos que ele vê
+    --   PROTOCOLO_ARQUIVO    idem
+    --   PROTOCOLO_ASSUNTO    ativos e visíveis ao cliente
+    --   PROTOCOLO_NUMERACAO  as linhas do escritório (abrir protocolo)
+    function fn_protocolo(p_schema in varchar2, p_objeto in varchar2) return varchar2;
+
+    -- PROTOCOLO_NOTIFICACAO: leitura, alteração e exclusão (fila). Portal do
+    -- cliente: nada.
+    function fn_protocolo_notif(p_schema in varchar2, p_objeto in varchar2) return varchar2;
+
+    -- PROTOCOLO_NOTIFICACAO: inclusão. O portal do cliente enfileira os avisos
+    -- da própria ação (dos protocolos que ele vê), sem poder ler a fila.
+    function fn_protocolo_notif_inclusao(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 end pkg_rtc_vpd;
 /
 
@@ -284,14 +515,35 @@ as
         q'[escritorio_id = to_number(sys_context('CTX_ECLOUD','ESCRITORIO_ID'))]';
     c_pred_nada       constant varchar2(10)  := '1=0';
 
+    c_pred_cliente    constant varchar2(100) :=
+        q'[cliente_id = to_number(sys_context('CTX_ECLOUD','CLIENTE_ID'))]';
+    c_pred_prot_link  constant varchar2(100) :=
+        q'[protocolo_id = to_number(sys_context('CTX_ECLOUD','PROTOCOLO_ID'))]';
+    -- a subconsulta passa pela política de PROTOCOLO (só os do cliente)
+    c_pred_do_prot    constant varchar2(100) :=
+        'protocolo_id in (select p.protocolo_id from protocolo p)';
+
     function tem_escritorio return boolean is
     begin
         return sys_context('CTX_ECLOUD', 'ESCRITORIO_ID') is not null;
     end tem_escritorio;
 
+    -- portal do cliente: perfil CLIENTE ou link mágico (falha fechada se o
+    -- contexto do portal vier sem cliente)
+    function portal return boolean is
+    begin
+        return nvl(pkg_ecloud_ctx.is_portal, false);
+    end portal;
+
     function fn_escritorio(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
     begin
-        if pkg_ecloud_ctx.is_sistema and not tem_escritorio then
+        if portal then
+            if p_objeto = 'CLIENTE' and tem_escritorio
+               and sys_context('CTX_ECLOUD', 'CLIENTE_ID') is not null then
+                return c_pred_escritorio || ' and ' || c_pred_cliente;
+            end if;
+            return c_pred_nada;
+        elsif pkg_ecloud_ctx.is_sistema and not tem_escritorio then
             return null;                      -- job sem escritório: todas as linhas
         elsif tem_escritorio then
             return c_pred_escritorio;
@@ -301,7 +553,10 @@ as
 
     function fn_tabela_escritorio(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
     begin
-        if pkg_ecloud_ctx.is_admin_plataforma
+        if portal then
+            return case when p_objeto = 'ESCRITORIO' and tem_escritorio
+                        then c_pred_escritorio else c_pred_nada end;
+        elsif pkg_ecloud_ctx.is_admin_plataforma
            or (pkg_ecloud_ctx.is_sistema and not tem_escritorio) then
             return null;
         elsif tem_escritorio then
@@ -312,7 +567,10 @@ as
 
     function fn_usuario(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
     begin
-        if pkg_ecloud_ctx.is_admin_plataforma
+        if portal then
+            return case when pkg_ecloud_ctx.is_link then c_pred_nada
+                        else q'[username = sys_context('CTX_ECLOUD','USERNAME')]' end;
+        elsif pkg_ecloud_ctx.is_admin_plataforma
            or (pkg_ecloud_ctx.is_sistema and not tem_escritorio) then
             return null;
         elsif tem_escritorio then
@@ -326,7 +584,9 @@ as
 
     function fn_log(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
     begin
-        if pkg_ecloud_ctx.is_admin_plataforma then
+        if portal then
+            return c_pred_nada;
+        elsif pkg_ecloud_ctx.is_admin_plataforma then
             return c_pred_escritorio || ' or escritorio_id is null';
         elsif pkg_ecloud_ctx.is_sistema then
             return case when tem_escritorio then c_pred_escritorio end;
@@ -339,7 +599,9 @@ as
     function fn_depoimento_leitura(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
         c_aprovado constant varchar2(30) := q'[status = 'APROVADO']';
     begin
-        if pkg_ecloud_ctx.is_admin_plataforma
+        if portal then
+            return c_aprovado;
+        elsif pkg_ecloud_ctx.is_admin_plataforma
            or (pkg_ecloud_ctx.is_sistema and not tem_escritorio) then
             return null;
         elsif tem_escritorio then
@@ -350,7 +612,9 @@ as
 
     function fn_depoimento_escrita(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
     begin
-        if pkg_ecloud_ctx.is_admin_plataforma
+        if portal then
+            return c_pred_nada;
+        elsif pkg_ecloud_ctx.is_admin_plataforma
            or (pkg_ecloud_ctx.is_sistema and not tem_escritorio) then
             return null;
         elsif tem_escritorio then
@@ -358,6 +622,54 @@ as
         end if;
         return c_pred_nada;
     end fn_depoimento_escrita;
+
+    function fn_protocolo(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
+    begin
+        if portal then
+            if not tem_escritorio or sys_context('CTX_ECLOUD', 'CLIENTE_ID') is null then
+                return c_pred_nada;
+            end if;
+            case p_objeto
+                when 'PROTOCOLO' then
+                    return c_pred_escritorio || ' and ' || c_pred_cliente
+                        || case when pkg_ecloud_ctx.is_link then ' and ' || c_pred_prot_link end;
+                when 'PROTOCOLO_INTERACAO' then
+                    return c_pred_escritorio || q'[ and visivel_cliente = 'S' and ]' || c_pred_do_prot;
+                when 'PROTOCOLO_ARQUIVO' then
+                    return c_pred_escritorio || q'[ and visivel_cliente = 'S' and ]' || c_pred_do_prot;
+                when 'PROTOCOLO_ASSUNTO' then
+                    return c_pred_escritorio || q'[ and visivel_cliente = 'S' and ativo = 'S']';
+                when 'PROTOCOLO_NUMERACAO' then
+                    return c_pred_escritorio;
+                else
+                    return c_pred_nada;
+            end case;
+        elsif pkg_ecloud_ctx.is_sistema and not tem_escritorio then
+            return null;
+        elsif tem_escritorio then
+            return c_pred_escritorio;
+        end if;
+        return c_pred_nada;
+    end fn_protocolo;
+
+    function fn_protocolo_notif(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
+    begin
+        if portal then
+            return c_pred_nada;
+        end if;
+        return fn_protocolo(p_schema, p_objeto);
+    end fn_protocolo_notif;
+
+    function fn_protocolo_notif_inclusao(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
+    begin
+        if portal then
+            if not tem_escritorio or sys_context('CTX_ECLOUD', 'CLIENTE_ID') is null then
+                return c_pred_nada;
+            end if;
+            return c_pred_escritorio || ' and ' || c_pred_do_prot;
+        end if;
+        return fn_protocolo(p_schema, p_objeto);
+    end fn_protocolo_notif_inclusao;
 end pkg_rtc_vpd;
 /
 
@@ -402,7 +714,15 @@ declare
         -- sem escritório (webhook) e só ganha um quando a referência é achada.
         t_pol('NFSEN_EMITENTE',      'PKG_RTC_VPD.FN_ESCRITORIO'),
         t_pol('NFSEN_NOTA',          'PKG_RTC_VPD.FN_ESCRITORIO'),
-        t_pol('NFSEN_AVISO',         'PKG_RTC_VPD.FN_LOG'));
+        t_pol('NFSEN_AVISO',         'PKG_RTC_VPD.FN_LOG'),
+        -- Protocolo (01g_tabelas_protocolo.sql). PROTOCOLO_NOTIFICACAO tem
+        -- duas políticas (bloco mais abaixo); PROTOCOLO_LINK_FALHA é global.
+        t_pol('PROTOCOLO_ASSUNTO',   'PKG_RTC_VPD.FN_PROTOCOLO'),
+        t_pol('PROTOCOLO_NUMERACAO', 'PKG_RTC_VPD.FN_PROTOCOLO'),
+        t_pol('PROTOCOLO',           'PKG_RTC_VPD.FN_PROTOCOLO'),
+        t_pol('PROTOCOLO_INTERACAO', 'PKG_RTC_VPD.FN_PROTOCOLO'),
+        t_pol('PROTOCOLO_ARQUIVO',   'PKG_RTC_VPD.FN_PROTOCOLO'),
+        t_pol('PROTOCOLO_LINK',      'PKG_RTC_VPD.FN_ESCRITORIO'));
     l_existe number;
 begin
     for i in 1 .. l_pols.count loop
@@ -470,5 +790,40 @@ begin
     recriar('VPD_DEPOIMENTO_LEITURA', 'PKG_RTC_VPD.FN_DEPOIMENTO_LEITURA', 'SELECT');
     recriar('VPD_DEPOIMENTO',         'PKG_RTC_VPD.FN_DEPOIMENTO_ESCRITA', 'INSERT,UPDATE,DELETE');
     dbms_output.put_line('02_vpd.sql: 2 políticas VPD aplicadas em DEPOIMENTO.');
+end;
+/
+
+--------------------------------------------------------------------------------
+-- PROTOCOLO_NOTIFICACAO (01g_tabelas_protocolo.sql): o portal do cliente
+-- enfileira os avisos da própria ação, mas não lê nem mexe na fila.
+--------------------------------------------------------------------------------
+declare
+    c_schema constant varchar2(128) := sys_context('USERENV', 'CURRENT_SCHEMA');
+
+    procedure recriar(p_politica in varchar2, p_funcao in varchar2, p_comandos in varchar2) is
+        l_existe number;
+    begin
+        select count(*) into l_existe
+          from user_policies
+         where object_name = 'PROTOCOLO_NOTIFICACAO'
+           and policy_name = p_politica;
+        if l_existe > 0 then
+            dbms_rls.drop_policy(c_schema, 'PROTOCOLO_NOTIFICACAO', p_politica);
+        end if;
+        dbms_rls.add_policy(
+            object_schema   => c_schema,
+            object_name     => 'PROTOCOLO_NOTIFICACAO',
+            policy_name     => p_politica,
+            function_schema => c_schema,
+            policy_function => p_funcao,
+            statement_types => p_comandos,
+            update_check    => true,
+            enable          => true,
+            policy_type     => dbms_rls.context_sensitive);
+    end recriar;
+begin
+    recriar('VPD_PROTOCOLO_NOTIFICACAO',     'PKG_RTC_VPD.FN_PROTOCOLO_NOTIF',          'SELECT,UPDATE,DELETE');
+    recriar('VPD_PROTOCOLO_NOTIFICACAO_INC', 'PKG_RTC_VPD.FN_PROTOCOLO_NOTIF_INCLUSAO', 'INSERT');
+    dbms_output.put_line('02_vpd.sql: 2 políticas VPD aplicadas em PROTOCOLO_NOTIFICACAO.');
 end;
 /
