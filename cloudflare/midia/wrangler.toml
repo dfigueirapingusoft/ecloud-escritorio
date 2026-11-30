@@ -15,9 +15,13 @@ binding = "MIDIA"
 bucket_name = "ecloud-midia"
 
 [vars]
-PASTAS_PERMITIDAS = "anuncios"
+PASTAS_PERMITIDAS = "anuncios,protocolos"
 TAMANHO_MAXIMO = "2097152"
 ORIGENS_PERMITIDAS = "*"
+# Arquivos dos protocolos: GET só com link assinado (POST /links)
+PASTAS_PRIVADAS = "protocolos"
+TAMANHO_MAXIMO_PROTOCOLO = "26214400"
 
-# Segredo (não vai para o repositório):
+# Segredos (não vão para o repositório):
 #   wrangler secret put UPLOAD_TOKEN
+#   wrangler secret put LINK_SECRET     (ex.: openssl rand -hex 32)

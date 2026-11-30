@@ -5,6 +5,11 @@ imagens pelo `PKG_RTC_HTTP` (serviço `MIDIA`, com log em `RTC_CHAMADA_LOG`), e 
 direto do Worker, que responde com cache de um ano (a URL muda com `?v=<versão>` a cada troca).
 O Worker grava pelo binding do R2, então nenhuma chave do R2 sai da Cloudflare.
 
+Desde a versão 1.1.0 ele guarda também os **arquivos dos protocolos** na pasta privada
+`protocolos/` (`docs/10-protocolo.md`): PDF, XML, Office, CSV, TXT, OFX e ZIP até 25 MiB. O GET
+dessa pasta só funciona com o link assinado que o banco pede em `POST /links` (5 minutos, HMAC
+com o secret `LINK_SECRET`), e o arquivo sai sempre como download (`attachment`), sem cache.
+
 Contrato: [`docs/contratos/openapi-midia.json`](../../docs/contratos/openapi-midia.json).
 
 ## Testar sem rede
@@ -19,6 +24,8 @@ node cloudflare/midia/worker.test.mjs
 2. Em `wrangler.toml`, troque `midia.SEU-DOMINIO.com.br` pelo domínio do Worker.
 3. Gere um token aleatório longo e grave como secret, sem passar pelo repositório:
    `wrangler secret put UPLOAD_TOKEN`.
+   Para os protocolos, grave também a chave dos links: `wrangler secret put LINK_SECRET`
+   (ex.: `openssl rand -hex 32`). Ela fica só no Worker; o banco nunca a vê.
 4. Publique: `cd cloudflare/midia && wrangler deploy`.
 5. Teste: `curl https://midia.SEU-DOMINIO.com.br/health` deve responder `{"status":"ok",...}`.
 
