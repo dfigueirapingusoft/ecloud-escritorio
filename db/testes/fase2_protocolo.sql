@@ -280,10 +280,10 @@ begin
     l_clob := pkg_ecloud_protocolo_notif.ultimo_envio_simulado;
     confere('convite vai por e-mail com o template e o link de primeira senha',
         l_clob like 'EMAIL maria.portal@ecloud.invalid ECLOUD_CONVITE_PORTAL %'
-        -- fora do APEX: PROTOCOLO_APP_URL + alias; numa sessão do SQLcl que já
-        -- carregou um app (APEX_APPLICATION.G_FLOW_ID) vem de APEX_PAGE.GET_URL
+        -- fora de uma requisição do APEX: PROTOCOLO_APP_URL + alias; com sessão
+        -- do APEX ligada (APP_SESSION) o link vem de APEX_PAGE.GET_URL
         and (instr(l_clob, c_url || '/redefinir-senha?p112_token=') > 0
-             or (apex_application.g_flow_id is not null and instr(lower(l_clob), 'p112_token=') > 0)));
+             or (sys_context('APEX$SESSION', 'APP_SESSION') is not null and instr(lower(l_clob), 'p112_token') > 0)));
     confere('convite gera token de primeira senha',
         qtd('select count(*) from usuario_senha_token where usuario_id = ' || l_maria
             || q'[ and finalidade = 'DEFINIR' and usado_em is null]') = 1);
