@@ -52,6 +52,7 @@ declare
     l_nfs_a   number;
     l_nfs_b   number;
     l_avi     number;
+    type t_nomes is table of varchar2(30);
     -- protocolo e portal do cliente (01g_tabelas_protocolo.sql)
     l_cli_a2  number;
     l_ast_a   number;
@@ -72,7 +73,6 @@ declare
     l_fechadas_portal t_nomes := t_nomes(
         'SIMULACAO','DANFSE','RTC_CHAMADA_LOG','ASSINATURA','ASSINATURA_FATURA','NFSEN_EMITENTE',
         'NFSEN_NOTA','USUARIO_SENHA_TOKEN','LIVRO_CAIXA','CONTA_BANCARIA','IMOVEL_RURAL');
-    type t_nomes is table of varchar2(30);
     l_tabelas_rurais t_nomes := t_nomes(
         'IMOVEL_RURAL','IMOVEL_CONTRAPARTE','CENTRO_CUSTO','CONTA_BANCARIA',
         'CATEGORIA_CAIXA','LIVRO_CAIXA','EXTRATO_LAYOUT_CSV','EXTRATO_IMPORTACAO',
