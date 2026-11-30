@@ -158,6 +158,10 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   dois o VPD devolve 1=0 em toda tabela de negócio que não seja do protocolo (tabela nova com
   `FN_ESCRITORIO` já nasce fechada; função de política nova precisa tratar `pkg_ecloud_ctx.is_portal`). Arquivos na pasta privada
   `protocolos/` do Worker de mídia, download só por link assinado (`POST /links`).
+  Telas: 120-124 (escritório), 130-132 e 135 (portal), 133/134 públicas (link); a autorização
+  `usuario-cadastrado` só deixa o perfil CLIENTE nas páginas 1, 113, 130-132 e 135 (página nova do
+  portal entra nessa lista) e `equipe-escritorio` fecha o resto. Linha do tempo pronta do banco
+  (`pkg_ecloud_protocolo.linha_do_tempo_html`); botões pela função `pode()`.
   Pacotes que trocam para o contexto de sistema (HTTP, fila) voltam com `pkg_ecloud_ctx.guardar`/
   `restaurar` (refaz também o contexto LINK); simulação de testes só com `p_escritorio_id` na fila.
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue

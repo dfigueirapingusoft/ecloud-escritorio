@@ -15,7 +15,7 @@ editável e gráficos seguem o `example-1`.
 | Suporte multi-escritório | O administrador da plataforma escolhe outro escritório na página Escritórios; o item de aplicação `F_ESCRITORIO_ATIVO` (protegido) é aplicado com `trocar_escritorio` no Initialization Code. |
 | Erros | `errorHandlingFunctionName` = `pkg_ecloud_util.tratar_erro_apex`: mensagens de regra (-20000..-20999) aparecem sem "ORA-20xxx:"; chave única e FK viram texto amigável. |
 | Fuso horário | `autoTimeZone: true`: a sessão usa o fuso do navegador (data/hora do fato gerador e "processada em" no horário local). |
-| Autorização do app | `usuario-cadastrado`: só entra quem tem linha ativa em `USUARIO`. |
+| Autorização do app | `usuario-cadastrado`: só entra quem tem linha ativa em `USUARIO`; a pessoa do portal (perfil `CLIENTE`) só passa nas páginas 1 (que a leva para a 130), 113, 130-132 e 135. `equipe-escritorio` (todo perfil menos `CLIENTE`) fecha o menu e as páginas do escritório; `cliente-portal` abre as do portal. |
 | Assinatura | Processo de aplicação `ACESSO_ASSINATURA` (antes de cada página): senha marcada para troca leva à página 113; escritório `SUSPENSO` só abre Minha assinatura (106) e Trocar senha. O admin da plataforma nunca é bloqueado. Aviso de teste/fatura/suspensão no topo pela Página global (`pkg_ecloud_assinatura.aviso_html`). |
 | Perfis | `administrador` (Administrador ou admin da plataforma), `contador-ou-administrador`, `admin-plataforma`. Assistente usa as páginas de simulação, DANFSe e consultas, sem editar clientes. |
 | HTTP | Nenhuma página chama a API diretamente: processos chamam `pkg_rtc_calc.calcular`, `pkg_rtc_danfse.registrar_upload/regerar`, `pkg_rtc_http.testar_conexao` e `pkg_rtc_dados_abertos.sincronizar_tudo`. A chave fica só na Web Credential `RTC_API_KEY`. |
@@ -69,6 +69,17 @@ editável e gráficos seguem o `example-1`.
 | 111 | Esqueci a senha | público | Envia o link de redefinição (mesma mensagem exista ou não o e-mail). |
 | 112 | Criar nova senha | público | Recebe `P112_TOKEN` do e-mail (redefinir ou primeira senha) e grava a senha. |
 | 113 | Trocar senha | todos | Senha atual e nova (`pkg_ecloud_auth.trocar_senha`). No menu do usuário. |
+| 120 | Protocolos | equipe | Relatório interativo com filtro rápido (em aberto, comigo, cliente respondeu, vencidos, fechados, todos), prazo e atraso; **Abrir protocolo**. |
+| 121 | Abrir protocolo | equipe | Cliente, assunto, prioridade, responsável (vazio = padrão do assunto), título, descrição e até 10 arquivos (`pkg_ecloud_protocolo.abrir`). |
+| 122 | Protocolo (alias `protocolo`) | equipe | Resumo, linha do tempo (`linha_do_tempo_html`), responder (com arquivos e "aguardar o cliente"), nota interna, situação, responsável, encerrar/reabrir/cancelar com motivo, assunto/prioridade/prazo, remover arquivo, avisos enviados com **Mandar de novo**. Arquivo baixa por link assinado (request `ARQUIVO`). Deep link ligado para os e-mails. |
+| 123/124 | Assuntos do protocolo | Administrador | Lista e modal (nome, descrição, prazo em dias, responsável padrão, ordem, visível ao cliente, ativo). |
+| 130 | Meus protocolos | portal | Protocolos do cliente, "aguardando você"; **Abrir protocolo**. |
+| 131 | Abrir protocolo | portal | Assunto (só os visíveis), título, descrição e arquivos. |
+| 132 | Meu protocolo (alias `meu-protocolo`) | portal | Linha do tempo sem notas internas, responder com arquivos, reabrir, cancelar (se o escritório não respondeu) e avaliar. |
+| 133 | Link do protocolo (alias `link`) | público | Troca `P133_TOKEN` pela sessão (`pkg_ecloud_ctx.usar_link`), faz commit e vai para a 134 sem o token; link inválido mostra o motivo. |
+| 134 | Protocolo pelo link | público | Igual à 132 sem menu (template *Minimal*), sem cancelar; o protocolo vem do contexto LINK, nunca da URL. |
+| 135 | Minhas notificações | todos | E-mail, celular e canais dos avisos (`pkg_ecloud_portal.minhas_notificacoes`). No menu do usuário. |
+| 21 (portal) | Cliente | Administrador/Contador | Celular e canais dos avisos do contato; região **Acesso ao portal**: pessoas, convite (`convidar`), reenviar, ativar e desativar. |
 | 9999 | Entrar | público | Cartão de vidro com o logo, links **Esqueci a senha** e **Cadastre seu escritório** e, à esquerda, a vitrine: carrossel de anúncios e depoimentos aprovados (docs/06-vitrine-login.md). |
 
 ### Convenções de componentes

@@ -1,0 +1,19 @@
+lov protocolo-assuntos (
+    name: PROTOCOLO_ASSUNTOS
+    source {
+        type: sqlQuery
+        sqlQuery:
+            ```sql
+            -- Assuntos ativos. Para a pessoa do portal o VPD já devolve só os
+            -- visíveis ao cliente.
+            select nome d, assunto_id r
+              from protocolo_assunto
+             where ativo = 'S'
+             order by ordem, nome
+            ```
+    }
+    columnMapping {
+        return: R
+        display: D
+    }
+)

@@ -322,6 +322,114 @@ page 1 (
 
     )
 
+    region protocolos (
+        name: Protocolos
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                -- Protocolos em aberto do escritório (não depende dos filtros do período).
+                select count(*) as abertos,
+                       count(case when p.situacao = 'AGUARDANDO_CLIENTE' then 1 end) as aguardando_cliente,
+                       count(case when p.ultima_interacao_lado = 'CLIENTE' then 1 end) as aguardando_escritorio,
+                       count(case when p.prazo_em < trunc(current_date) then 1 end) as vencidos,
+                       count(case when p.responsavel_id = pkg_ecloud_ctx.usuario_id then 1 end) as comigo
+                  from protocolo p
+                 where p.situacao in ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO_CLIENTE')
+                ```
+        }
+        layout {
+            sequence: 15
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        reportLayout {
+            numberOfRows: 1
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--altRowsDefault
+            ]
+        }
+        messages {
+            whenNoDataFound: Nenhum protocolo em aberto.
+        }
+
+        column ABERTOS (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Em aberto
+                alignment: end
+            }
+            layout {
+                sequence: 1
+                columnAlignment: end
+            }
+        )
+
+        column AGUARDANDO_CLIENTE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Aguardando o cliente
+                alignment: end
+            }
+            layout {
+                sequence: 2
+                columnAlignment: end
+            }
+        )
+
+        column AGUARDANDO_ESCRITORIO (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Cliente respondeu
+                alignment: end
+            }
+            layout {
+                sequence: 3
+                columnAlignment: end
+            }
+        )
+
+        column VENCIDOS (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Vencidos
+                alignment: end
+            }
+            layout {
+                sequence: 4
+                columnAlignment: end
+            }
+        )
+
+        column COMIGO (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Comigo
+                alignment: end
+            }
+            layout {
+                sequence: 5
+                columnAlignment: end
+            }
+        )
+
+    )
+
     region por-periodo (
         name: Simulações por mês
         type: chart
@@ -672,6 +780,24 @@ page 1 (
             }
         )
 
+    )
+
+    branch portal-cliente (
+        name: Pessoa do portal vai para Meus protocolos
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 130
+            }
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_ctx.tem_perfil('CLIENTE')
+        }
     )
 
 )

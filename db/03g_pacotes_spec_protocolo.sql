@@ -435,5 +435,20 @@ as
     -- USUARIO_ID de quem está agindo, se a conta for do escritório informado
     -- (admin da plataforma em suporte a outro escritório e link mágico: nulo).
     function autor_id_atual(p_escritorio_id in number) return number;
+
+    ----------------------------------------------------------------------------
+    -- Apoio às telas (fase 3). Públicas porque entram em SQL.
+    ----------------------------------------------------------------------------
+    -- Rótulos em português das situações e prioridades ("Em andamento").
+    function rotulo_situacao(p_situacao in varchar2) return varchar2 deterministic;
+    function rotulo_prioridade(p_prioridade in varchar2) return varchar2 deterministic;
+
+    -- HTML da linha do tempo (páginas 122, 132 e 134), da mais antiga para a
+    -- mais nova, com os arquivos de cada interação. Todo texto é escapado; o
+    -- VPD já esconde do cliente as notas internas e os arquivos delas. O link
+    -- de cada arquivo volta para a própria página com o request ARQUIVO e o
+    -- item P<p_pagina>_ARQUIVO_ID (com checksum); a página chama
+    -- PKG_ECLOUD_PROTOCOLO_ARQUIVO.link_download e redireciona.
+    function linha_do_tempo_html(p_protocolo_id in number, p_pagina in pls_integer) return clob;
 end pkg_ecloud_protocolo;
 /

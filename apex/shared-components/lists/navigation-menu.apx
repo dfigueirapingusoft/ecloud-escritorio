@@ -14,6 +14,9 @@ list navigation-menu (
                 page: 1
             }
         }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
     )
 
     entry tributos-rtc (
@@ -29,6 +32,9 @@ list navigation-menu (
                 type: url
                 url: #
             }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
         }
     )
 
@@ -138,6 +144,9 @@ list navigation-menu (
                 type: url
                 url: #
             }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
         }
     )
 
@@ -380,6 +389,9 @@ list navigation-menu (
                 page: 20
             }
         }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
     )
 
     entry consultas (
@@ -395,6 +407,9 @@ list navigation-menu (
                 type: url
                 url: #
             }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
         }
     )
 
@@ -490,6 +505,9 @@ list navigation-menu (
             target: {
                 page: 105
             }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
         }
     )
 
@@ -677,6 +695,85 @@ list navigation-menu (
         }
         security {
             authorizationScheme: @admin-plataforma
+        }
+    )
+
+
+    entry protocolos (
+        label: Protocolos
+        icon {
+            imageIconCssClasses: fa-inbox
+        }
+        layout {
+            sequence: 25
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                120
+                121
+                122
+            ]
+        }
+        link {
+            target: {
+                page: 120
+            }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
+    )
+
+    entry meus-protocolos (
+        label: Meus protocolos
+        icon {
+            imageIconCssClasses: fa-inbox
+        }
+        layout {
+            sequence: 5
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                130
+                131
+                132
+            ]
+        }
+        link {
+            target: {
+                page: 130
+            }
+        }
+        security {
+            authorizationScheme: @cliente-portal
+        }
+    )
+
+    entry assuntos-protocolo (
+        label: Assuntos do protocolo
+        icon {
+            imageIconCssClasses: fa-tags
+        }
+        layout {
+            sequence: 125
+            parentEntry: @administracao
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                123
+                124
+            ]
+        }
+        link {
+            target: {
+                page: 123
+            }
+        }
+        security {
+            authorizationScheme: @administrador
         }
     )
 

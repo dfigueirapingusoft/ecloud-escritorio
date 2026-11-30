@@ -1,0 +1,37 @@
+lov protocolo-situacoes (
+    name: PROTOCOLO_SITUACOES
+    source {
+        location: staticValues
+    }
+
+    entry protocolo-situacoes-1 (
+        sequence: 1
+        display: Aberto
+        return: ABERTO
+    )
+
+    entry protocolo-situacoes-2 (
+        sequence: 2
+        display: Em andamento
+        return: EM_ANDAMENTO
+    )
+
+    entry protocolo-situacoes-3 (
+        sequence: 3
+        display: Aguardando o cliente
+        return: AGUARDANDO_CLIENTE
+    )
+
+    entry protocolo-situacoes-4 (
+        sequence: 4
+        display: Encerrado
+        return: ENCERRADO
+    )
+
+    entry protocolo-situacoes-5 (
+        sequence: 5
+        display: Cancelado
+        return: CANCELADO
+    )
+
+)

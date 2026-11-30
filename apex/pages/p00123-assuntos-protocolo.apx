@@ -1,0 +1,278 @@
+page 123 (
+    name: Assuntos do protocolo
+    alias: ASSUNTOS-PROTOCOLO
+    title: Assuntos do protocolo
+    pageGroup: @protocolo
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @administrador
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region assuntos (
+        name: Assuntos
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select a.assunto_id,
+                       a.nome,
+                       a.prazo_dias,
+                       case a.visivel_cliente when 'S' then 'Sim' else 'Não' end as visivel_cliente,
+                       u.nome as responsavel_padrao,
+                       a.ordem,
+                       case a.ativo when 'S' then 'Ativo' else 'Inativo' end as ativo,
+                       (select count(*) from protocolo p where p.assunto_id = a.assunto_id) as protocolos
+                  from protocolo_assunto a
+                  left join usuario u
+                    on u.usuario_id = a.responsavel_padrao_id
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                page: 124
+                items: {
+                    P124_ASSUNTO_ID: \#ASSUNTO_ID#\
+                }
+                action: resetPagination
+            }
+            linkIcon: <span aria-label="Abrir"><span class="fa fa-edit" aria-hidden="true" title="Abrir"></span></span>
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: Nenhum assunto cadastrado. Sem assunto, o protocolo fica sem prazo nem responsável padrão.
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column ASSUNTO_ID (
+            type: hidden
+            heading {
+                heading: Assunto
+            }
+            layout {
+                sequence: 1
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column NOME (
+            type: plainText
+            heading {
+                heading: Nome
+            }
+            layout {
+                sequence: 2
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PRAZO_DIAS (
+            type: plainText
+            heading {
+                heading: Prazo (dias)
+            }
+            layout {
+                sequence: 3
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column VISIVEL_CLIENTE (
+            type: plainText
+            heading {
+                heading: Cliente pode abrir
+            }
+            layout {
+                sequence: 4
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column RESPONSAVEL_PADRAO (
+            type: plainText
+            heading {
+                heading: Responsável padrão
+            }
+            layout {
+                sequence: 5
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ORDEM (
+            type: plainText
+            heading {
+                heading: Ordem
+            }
+            layout {
+                sequence: 6
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column ATIVO (
+            type: plainText
+            heading {
+                heading: Situação
+            }
+            layout {
+                sequence: 7
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PROTOCOLOS (
+            type: plainText
+            heading {
+                heading: Protocolos
+            }
+            layout {
+                sequence: 8
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        savedReport 5306585518 (
+            visibility: primaryDefault
+            view {
+                rowsPerPage: 50
+            }
+
+            displayColumn NOME (
+                sequence: 1
+            )
+
+            displayColumn PRAZO_DIAS (
+                sequence: 2
+            )
+
+            displayColumn VISIVEL_CLIENTE (
+                sequence: 3
+            )
+
+            displayColumn RESPONSAVEL_PADRAO (
+                sequence: 4
+            )
+
+            displayColumn ORDEM (
+                sequence: 5
+            )
+
+            displayColumn ATIVO (
+                sequence: 6
+            )
+
+            displayColumn PROTOCOLOS (
+                sequence: 7
+            )
+
+            sort (
+                column: ORDEM
+                sort {
+                    sequence: 1
+                    direction: asc
+                }
+            )
+
+        )
+    )
+
+    button create (
+        buttonName: CREATE
+        label: Novo assunto
+        layout {
+            sequence: 10
+            region: @assuntos
+            slot: rightOfInteractiveReportSearchBar
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 124
+                clearCache: 124
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    dynamicAction refresh-after-dialog (
+        name: Atualizar após fechar o diálogo
+        execution {
+            sequence: 10
+        }
+        when {
+            event: apexafterclosedialog
+            selectionType: region
+            region: @assuntos
+        }
+        action refresh-assuntos (
+            action: refresh
+            affectedElements {
+                selectionType: region
+                region: @assuntos
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+)

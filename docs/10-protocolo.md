@@ -211,19 +211,38 @@ de aviso indisponível.
 
 | Página | Quem | Para quê |
 |---|---|---|
-| 120 Protocolos | escritório | lista com filtros (situação, cliente, responsável, assunto, vencidos) e contadores |
-| 121 Abrir protocolo | escritório | modal: cliente, assunto, título, descrição, arquivos |
-| 122 Protocolo | escritório | linha do tempo, responder (com arquivos), nota interna, situação, responsável, encerrar, falhas de envio |
-| 123 Assuntos | administrador | cadastro dos assuntos e prazos |
-| 130 Meus protocolos | cliente | lista dos protocolos do cliente |
-| 131 Abrir protocolo | cliente | modal: assunto (só os visíveis), título, descrição, arquivos |
-| 132 Protocolo | cliente | linha do tempo (sem notas internas), responder, arquivos, reabrir, avaliar |
-| 133 Abrir link (pública) | link mágico | troca o token pela sessão e redireciona para a 134 |
-| 134 Protocolo pelo link (pública) | link mágico | igual à 132, sem menu, com "Entre no portal" para quem tem conta |
-| 21 Cliente (alteração) | administrador/contador | região "Acesso ao portal" com as pessoas do cliente e o convite |
-| 113/novo "Minhas notificações" | todos | celular e canais (e-mail, WhatsApp) |
+| 120 Protocolos | escritório | relatório interativo com filtro rápido (em aberto, comigo, cliente respondeu, vencidos, encerrados e cancelados, todos), prazo e atraso |
+| 121 Abrir protocolo | escritório | página comum (não modal, por causa do envio de arquivos): cliente, assunto, prioridade, responsável, título, descrição, arquivos |
+| 122 Protocolo (alias `protocolo`) | escritório | resumo, linha do tempo, responder (com arquivos e "aguardar o cliente"), nota interna, situação, responsável, encerrar/reabrir/cancelar, assunto/prioridade/prazo, remover arquivo, avisos enviados e **Mandar de novo** |
+| 123/124 Assuntos | administrador | lista e modal dos assuntos e prazos |
+| 130 Meus protocolos | cliente | lista dos protocolos do cliente ("aguardando você") |
+| 131 Abrir protocolo | cliente | assunto (só os visíveis), título, descrição, arquivos |
+| 132 Meu protocolo (alias `meu-protocolo`) | cliente | linha do tempo (sem notas internas), responder, arquivos, reabrir, cancelar, avaliar |
+| 133 Link (alias `link`, pública) | link mágico | troca o token pela sessão, faz commit e redireciona para a 134 |
+| 134 Protocolo pelo link (pública) | link mágico | igual à 132, sem menu (template *Minimal*) e sem cancelar, com "Entre no portal" |
+| 21 Cliente (alteração) | administrador/contador | celular e canais dos avisos do contato; região "Acesso ao portal" com as pessoas, o convite, reenviar, ativar e desativar |
+| 135 Minhas notificações | todos | celular e canais (e-mail, WhatsApp), no menu do usuário |
 
-Painel (página 1) ganha o cartão "Protocolos abertos / vencidos".
+Painel (página 1): quadro "Protocolos" (em aberto, aguardando o cliente, cliente respondeu,
+vencidos, comigo); a pessoa do portal que cai no painel vai para a 130.
+
+Como as telas foram montadas:
+
+* **Linha do tempo** vem pronta do banco: `pkg_ecloud_protocolo.linha_do_tempo_html(protocolo, página)`
+  (texto escapado, notas internas tracejadas; o VPD já esconde do cliente o que é interno). Estilo
+  em `app.css` (`.ec-timeline`). Rótulos: `rotulo_situacao` e `rotulo_prioridade`.
+* **Download**: cada arquivo aponta para a própria página com o request `ARQUIVO` e o item
+  `P<página>_ARQUIVO_ID` (com checksum); um processo antes do cabeçalho chama `link_download` e
+  redireciona para o link assinado de 5 minutos.
+* **Links dos e-mails**: `P122_PROTOCOLO_ID` e `P132_PROTOCOLO_ID` sem checksum e páginas com
+  *deep linking* (quem não está logado passa pelo login e volta). O VPD e `pode()` protegem o resto.
+  A 112 também ficou com acesso à página sem checksum, porque o convite e a redefinição chegam
+  por e-mail com `?p112_token=`.
+* **Condições dos botões**: `pkg_ecloud_protocolo.pode(protocolo, ação) = 'S'`.
+* Campos de ação (mensagem, motivo, arquivos) guardam o valor só na requisição: depois de
+  responder, o formulário volta vazio.
+* Templates de e-mail `ECLOUD_PROTOCOLO_EVENTO` (NOME, ESCRITORIO, NUMERO, TITULO, EVENTO,
+  MENSAGEM, LINK) e `ECLOUD_CONVITE_PORTAL` (NOME, ESCRITORIO, CLIENTE, USUARIO, VALIDADE, URL).
 
 ## 8. Fases
 
@@ -231,7 +250,7 @@ Painel (página 1) ganha o cartão "Protocolos abertos / vencidos".
 |---|---|
 | 1 (entregue) | `01g_tabelas_protocolo.sql`; `02_vpd.sql` (perfil CLIENTE e link mágico fechados nas tabelas atuais, `FN_PROTOCOLO`, `USAR_LINK`); `03g_pacotes_spec_protocolo.sql`; `03_pacotes_spec.sql` (`C_PATH_MIDIA_LINKS` e chaves `PROTOCOLO_*`); `05_dados_iniciais.sql`; `openapi-midia.json` 1.1.0 com `/links` e a pasta privada; `fase1_vpd.sql` |
 | 2 (entregue) | `06g_pacotes_body_protocolo.sql` (4 pacotes), `PKG_ECLOUD_CTX.guardar/restaurar`, Worker 1.1.0 (`/links`, assinatura, pasta privada) e `worker.test.mjs`, jobs da fila e dos prazos, `fase2_protocolo.sql` (sem HTTP) e `fase2_protocolo_integracao.sql` (Worker + Z-API reais). Os planos não têm limite de usuários, então o perfil CLIENTE não pesa em nada |
-| 3 | páginas 120-123 e 130-134, alteração da 21 e do menu, templates `ECLOUD_PROTOCOLO_EVENTO` e `ECLOUD_CONVITE_PORTAL`, autorização `usuario-cadastrado` sem o perfil CLIENTE e nova `cliente-portal`, validação com `apexlang-compile` |
+| 3 (em revisão) | páginas 120-124 e 130-135, alteração da 1, da 21, da 112 e do menu, templates `ECLOUD_PROTOCOLO_EVENTO` e `ECLOUD_CONVITE_PORTAL`, autorizações `usuario-cadastrado` (perfil CLIENTE só no portal), `equipe-escritorio` e `cliente-portal`, `linha_do_tempo_html` e rótulos no banco, validação com `apexlang-compile` |
 | 4 | publicar o Worker (secret `LINK_SECRET`, `PASTAS_PERMITIDAS=anuncios,protocolos`), criar o job, `RTC_CONFIG` |
 
 ## 9. Decisões (30/11/2026)
@@ -296,4 +315,19 @@ exec pkg_ecloud_protocolo_notif.criar_jobs   -- ECLOUD_PROTOCOLO_NOTIFICAR (1 mi
 ```
 
 Ninguém tem perfil CLIENTE até alguém usar o convite, e a autorização que tira o perfil
-CLIENTE das páginas do escritório entra na fase 3: não convide ninguém em produção antes dela.
+CLIENTE das páginas do escritório entra com o app da fase 3: não convide ninguém em produção
+antes de importá-lo.
+
+Telas (fase 3), depois de reinstalar `03g_pacotes_spec_protocolo.sql` e
+`06g_pacotes_body_protocolo.sql` (linha do tempo e rótulos):
+
+```bash
+$SKILLS/apex/apexlang-compile/scripts/validate-apex-app.sh apex   # "Validation successful"
+python3 tools/verificar_convencoes_apex.py
+python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql   # SQL das páginas no schema
+```
+
+Roteiro manual no APEX de teste: cadastre um assunto (123), abra um protocolo com um PDF (121),
+responda com "aguardar o cliente" e uma nota interna (122); no cliente (21) convide uma pessoa,
+crie a senha pelo e-mail e confira no portal (130/132) que a nota interna não aparece, responda e
+avalie depois do encerramento; por fim abra o link de um aviso numa janela anônima (133/134).

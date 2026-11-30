@@ -1,0 +1,35 @@
+emailTemplate ECLOUD_PROTOCOLO_EVENTO (
+    name: Ecloud - Aviso do protocolo
+    comments {
+        comments: Static ID ECLOUD_PROTOCOLO_EVENTO, usado por PKG_ECLOUD_PROTOCOLO_NOTIF (APEX_MAIL). Campos NOME, ESCRITORIO, NUMERO, TITULO, EVENTO, MENSAGEM e LINK.
+    }
+    emailSubject: #ESCRITORIO#: protocolo #NUMERO# #EVENTO#
+    htmlFormat {
+        body:
+            ```html
+            <p>Olá, #NOME#.</p>
+            <p>O protocolo <strong>#NUMERO#</strong> (#TITULO#) #EVENTO#.</p>
+            {if MENSAGEM/}
+            <blockquote style="margin:16px 0;padding:12px 16px;border-left:4px solid #3a8bff;background:#f8fafc;white-space:pre-line">#MENSAGEM#</blockquote>
+            {endif/}
+            <p><a href="#LINK#">Abrir o protocolo</a></p>
+            ```
+        footer:
+            ```html
+            <p style="color:#6b7280;font-size:12px">#ESCRITORIO# pelo Ecloud - Escritório Cloud. Responda pelo protocolo, não por este e-mail.</p>
+            ```
+    }
+    plainTextFormat {
+        content:
+            ```
+            Olá, #NOME#.
+
+            O protocolo #NUMERO# (#TITULO#) #EVENTO#.
+
+            #MENSAGEM#
+
+            Abra o protocolo: #LINK#
+            Responda pelo protocolo, não por este e-mail.
+            ```
+    }
+)
