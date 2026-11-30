@@ -626,8 +626,9 @@ begin
         espera_erro('update nfsen_emitente set opcao_simples = ''3'' where emitente_id = ' || l_emi_a, -2290));
     confere('série da DPS fora de 1..49999 é rejeitada (ORA-02290)',
         espera_erro('update nfsen_emitente set serie_dps = 50000 where emitente_id = ' || l_emi_a, -2290));
-    confere('município emissor com 9 dígitos é rejeitado (ORA-02290)',
-        espera_erro('update nfsen_emitente set codigo_municipio_emissora = 431490200 where emitente_id = ' || l_emi_a, -2290));
+    -- a coluna é NUMBER(7): o valor de 9 dígitos nem chega ao CHECK (ORA-01438)
+    confere('município emissor com 9 dígitos é rejeitado (ORA-01438)',
+        espera_erro('update nfsen_emitente set codigo_municipio_emissora = 431490200 where emitente_id = ' || l_emi_a, -1438));
 
     insert into nfsen_nota (escritorio_id, emitente_id, cliente_id, tomador_tipo_doc, tomador_documento,
                             tomador_razao_social, tomador_cep, codigo_municipio_prestacao,
@@ -711,6 +712,8 @@ begin
     -- Protocolo e portal do cliente (01g_tabelas_protocolo.sql)
     ----------------------------------------------------------------------------
     pkg_ecloud_ctx.definir_contexto_sistema;
+    -- o bloco da assinatura cancelou o escritório B: volta a ativo para B entrar
+    update escritorio set situacao = 'ATIVO', ativo = 'S' where escritorio_id = l_esc_b;
     insert into cliente (escritorio_id, cnpj, razao_social, uf, municipio_ibge, regime)
     values (l_esc_a, '11222333000181', 'Outro cliente do A', 'RS', 4314902, 'REGULAR')
     returning cliente_id into l_cli_a2;
@@ -856,9 +859,11 @@ begin
     insert into protocolo_interacao (protocolo_id, tipo, texto, autor_id, autor_lado)
     values (l_pro_1, 'MENSAGEM', 'Segue o extrato.', l_por_a, 'CLIENTE');
     confere('portal responde o próprio protocolo', sql%rowcount = 1);
-    confere('portal não grava nota interna (ORA-02290)',
+    -- a política do portal exige VISIVEL_CLIENTE = 'S' na gravação (update_check):
+    -- o VPD barra antes do CHECK
+    confere('portal não grava nota interna (ORA-28115)',
         espera_erro('insert into protocolo_interacao (protocolo_id, tipo, texto, visivel_cliente, autor_lado) values ('
-                    || l_pro_1 || q'[, 'NOTA_INTERNA', 'x', 'N', 'CLIENTE')]', -2290));
+                    || l_pro_1 || q'[, 'NOTA_INTERNA', 'x', 'N', 'CLIENTE')]', -28115));
     update protocolo set situacao = 'EM_ANDAMENTO' where protocolo_id = l_pro_1;
     confere('portal volta o protocolo para EM_ANDAMENTO', sql%rowcount = 1);
     confere('portal não troca o responsável (ORA-20190)',

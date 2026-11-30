@@ -149,7 +149,7 @@ begin
             constraint nfsen_emitente_mun_ck check (codigo_municipio_emissora between 1000000 and 9999999),
             constraint nfsen_emitente_opsn_ck check (opcao_simples in ('1','2','3')),
             constraint nfsen_emitente_regsn_ck check (
-                   (opcao_simples = '3' and regime_apuracao_sn in ('1','2','3'))
+                   (opcao_simples = '3' and regime_apuracao_sn is not null and regime_apuracao_sn in ('1','2','3'))
                 or (opcao_simples <> '3' and regime_apuracao_sn is null)),
             constraint nfsen_emitente_regesp_ck check (regime_especial in ('0','1','2','3','4','5','6','9')),
             constraint nfsen_emitente_amb_ck check (ambiente in ('HOMOLOGACAO','PRODUCAO')),
@@ -166,6 +166,21 @@ begin
             constraint nfsen_emitente_esc_fk foreign key (escritorio_id) references escritorio (escritorio_id),
             constraint nfsen_emitente_cli_fk foreign key (cliente_id, escritorio_id) references cliente (cliente_id, escritorio_id)
         )]');
+    -- Regime de apuração do ME/EPP: o CHECK antigo aceitava opcao_simples = '3' sem regime
+    -- (IN com nulo dá UNKNOWN e o CHECK passa). Recria com IS NOT NULL. NOVALIDATE: não
+    -- relê as linhas antigas (evita ORA-28133 do VPD); inserções e alterações são conferidas.
+    declare
+        e_nao_existe exception; pragma exception_init(e_nao_existe, -2443);
+    begin
+        begin
+            execute immediate 'alter table nfsen_emitente drop constraint nfsen_emitente_regsn_ck';
+        exception
+            when e_nao_existe then null;
+        end;
+        execute immediate q'[alter table nfsen_emitente add constraint nfsen_emitente_regsn_ck check (
+                   (opcao_simples = '3' and regime_apuracao_sn is not null and regime_apuracao_sn in ('1','2','3'))
+                or (opcao_simples <> '3' and regime_apuracao_sn is null)) enable novalidate]';
+    end;
     -- CNPJ/CPF chegam com máscara (11.222.333/0001-81) e o trigger NFSEN_EMITENTE_BIU tira a
     -- máscara, mas o Oracle confere o tamanho antes do trigger (ORA-12899): a coluna aceita
     -- o texto com máscara e o CHECK garante 14/11 posições gravadas (como em CLIENTE).
