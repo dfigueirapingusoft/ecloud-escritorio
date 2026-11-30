@@ -2,10 +2,41 @@ authorization usuario-cadastrado (
     name: Usuário cadastrado
     type: plSqlFunctionBody
     settings {
-        plsqlFunctionBody: return pkg_ecloud_ctx.usuario_id is not null and pkg_ecloud_ctx.escritorio_id is not null;
+        plsqlFunctionBody:
+            ```plsql
+            -- Usuário ativo de um escritório ativo. A pessoa do portal (perfil CLIENTE)
+            -- só entra no painel (que a leva para Meus protocolos), nas páginas do
+            -- portal e em Trocar senha.
+            return pkg_ecloud_ctx.usuario_id is not null
+               and pkg_ecloud_ctx.escritorio_id is not null
+               and (not pkg_ecloud_ctx.tem_perfil('CLIENTE')
+                    or :APP_PAGE_ID in (1, 113, 130, 131, 132, 135));
+            ```
     }
     error {
-        errorMessage: Seu usuário não está cadastrado ou ativo em nenhum escritório. Procure o administrador do seu escritório.
+        errorMessage: Seu usuário não está cadastrado ou ativo em nenhum escritório, ou não tem acesso a esta página. Procure o administrador do seu escritório.
+    }
+)
+
+authorization equipe-escritorio (
+    name: Equipe do escritório
+    type: plSqlFunctionBody
+    settings {
+        plsqlFunctionBody: return pkg_ecloud_ctx.usuario_id is not null and not pkg_ecloud_ctx.tem_perfil('CLIENTE');
+    }
+    error {
+        errorMessage: Acesso restrito à equipe do escritório.
+    }
+)
+
+authorization cliente-portal (
+    name: Cliente do portal
+    type: plSqlFunctionBody
+    settings {
+        plsqlFunctionBody: return pkg_ecloud_ctx.tem_perfil('CLIENTE') and pkg_ecloud_ctx.cliente_id is not null;
+    }
+    error {
+        errorMessage: Esta página é do portal do cliente.
     }
 )
 

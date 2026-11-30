@@ -792,6 +792,523 @@ page 21 (
         }
     )
 
+    pageItem P21_CELULAR (
+        type: textField
+        label {
+            label: Celular para avisos (WhatsApp)
+            alignment: right
+        }
+        layout {
+            sequence: 112
+            region: @cliente
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 20
+        }
+        help {
+            inlineHelpText: Usado nos avisos do protocolo enquanto o cliente não tem pessoa no portal.
+        }
+        source {
+            formRegion: @cliente
+            column: CELULAR
+            dataType: varchar2
+        }
+    )
+
+    pageItem P21_NOTIFICAR_EMAIL (
+        type: switch
+        label {
+            label: Avisos do protocolo por e-mail
+            alignment: right
+        }
+        layout {
+            sequence: 114
+            region: @cliente
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: S
+        }
+        source {
+            formRegion: @cliente
+            column: NOTIFICAR_EMAIL
+            dataType: varchar2
+        }
+    )
+
+    pageItem P21_NOTIFICAR_WHATSAPP (
+        type: switch
+        label {
+            label: Avisos pelo WhatsApp (com aceite)
+            alignment: right
+        }
+        layout {
+            sequence: 116
+            region: @cliente
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: N
+        }
+        source {
+            formRegion: @cliente
+            column: NOTIFICAR_WHATSAPP
+            dataType: varchar2
+        }
+    )
+
+    region portal (
+        name: Acesso ao portal
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>As pessoas do portal entram com e-mail e senha, veem só os protocolos deste cliente,
+                abrem pedidos e mandam arquivos. O convite chega por e-mail com o link para criar a senha.</p>
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P21_CLIENTE_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    region pessoas (
+        name: Pessoas do portal
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select u.nome,
+                       u.email,
+                       u.celular,
+                       case u.notificar_whatsapp when 'S' then 'Sim' else 'Não' end as whatsapp,
+                       case u.ativo when 'S' then 'Ativa' else 'Inativa' end as situacao,
+                       cast(u.ultimo_acesso_em as date) as ultimo_acesso_em
+                  from usuario u
+                 where u.perfil = 'CLIENTE'
+                   and u.cliente_id = :P21_CLIENTE_ID
+                 order by u.nome
+                ```
+            pageItemsToSubmit: P21_CLIENTE_ID
+        }
+        layout {
+            sequence: 10
+            parentRegion: @portal
+            slot: subRegions
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--altRowsDefault
+            ]
+        }
+        messages {
+            whenNoDataFound: Ninguém deste cliente tem acesso ao portal ainda.
+        }
+
+        column NOME (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Nome
+            }
+            layout {
+                sequence: 1
+            }
+        )
+
+        column EMAIL (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: E-mail
+            }
+            layout {
+                sequence: 2
+            }
+        )
+
+        column CELULAR (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Celular
+            }
+            layout {
+                sequence: 3
+            }
+        )
+
+        column WHATSAPP (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: WhatsApp
+            }
+            layout {
+                sequence: 4
+            }
+        )
+
+        column SITUACAO (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Situação
+            }
+            layout {
+                sequence: 5
+            }
+        )
+
+        column ULTIMO_ACESSO_EM (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Último acesso
+            }
+            layout {
+                sequence: 6
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+        )
+    )
+
+    pageItem P21_PORTAL_NOME (
+        type: textField
+        label {
+            label: Nome da pessoa
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @portal
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 150
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P21_PORTAL_EMAIL (
+        type: textField
+        label {
+            label: E-mail (será o usuário)
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @portal
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 255
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P21_PORTAL_CELULAR (
+        type: textField
+        label {
+            label: Celular
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @portal
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 20
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P21_PORTAL_WHATSAPP (
+        type: switch
+        label {
+            label: Aceita avisos pelo WhatsApp
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @portal
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: N
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P21_PESSOA_ID (
+        type: selectList
+        label {
+            label: Pessoa já cadastrada
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @portal
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select nome || ' (' || email || case ativo when 'N' then ', inativa' end || ')' d, usuario_id r
+                  from usuario
+                 where perfil = 'CLIENTE'
+                   and cliente_id = :P21_CLIENTE_ID
+                 order by nome
+                ```
+            displayNullValue: true
+            nullDisplayValue: - Escolha para reenviar, ativar ou desativar -
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button convidar (
+        buttonName: CONVIDAR
+        label: Convidar para o portal
+        layout {
+            sequence: 10
+            region: @portal
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P21_CLIENTE_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button reenviar-convite (
+        buttonName: REENVIAR_CONVITE
+        label: Reenviar convite
+        layout {
+            sequence: 20
+            region: @portal
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P21_CLIENTE_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button ativar-pessoa (
+        buttonName: ATIVAR_PESSOA
+        label: Ativar
+        layout {
+            sequence: 30
+            region: @portal
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P21_CLIENTE_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button desativar-pessoa (
+        buttonName: DESATIVAR_PESSOA
+        label: Desativar
+        layout {
+            sequence: 10
+            region: @portal
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Desativar o acesso desta pessoa ao portal? Os links mágicos dela deixam de valer.
+            style: danger
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P21_CLIENTE_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
     button cancel (
         buttonName: CANCEL
         label: Cancelar
@@ -1093,6 +1610,120 @@ page 21 (
         }
         advanced {
             executionMappingIdentifier: 3464554397
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: CREATE,SAVE,DELETE
+        }
+    )
+
+    process convidar (
+        name: Convidar para o portal
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                    l_usuario number;
+                begin
+                    l_usuario := pkg_ecloud_portal.convidar(
+                        p_cliente_id         => :P21_CLIENTE_ID,
+                        p_nome               => :P21_PORTAL_NOME,
+                        p_email              => :P21_PORTAL_EMAIL,
+                        p_celular            => :P21_PORTAL_CELULAR,
+                        p_notificar_whatsapp => nvl(:P21_PORTAL_WHATSAPP, 'N'));
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+        }
+        advanced {
+            executionMappingIdentifier: 5005111966
+        }
+        successMessage {
+            successMessage: Convite enviado por e-mail.
+        }
+        serverSideCondition {
+            whenButtonPressed: @convidar
+        }
+    )
+
+    process reenviar-convite (
+        name: Reenviar convite
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P21_PESSOA_ID is null then
+                    raise_application_error(-20192, 'Escolha a pessoa.');
+                end if;
+                pkg_ecloud_portal.reenviar_convite(:P21_PESSOA_ID);
+                ```
+        }
+        execution {
+            sequence: 30
+        }
+        advanced {
+            executionMappingIdentifier: 5046888901
+        }
+        successMessage {
+            successMessage: Convite reenviado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @reenviar-convite
+        }
+    )
+
+    process ativar-pessoa (
+        name: Ativar pessoa do portal
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P21_PESSOA_ID is null then
+                    raise_application_error(-20192, 'Escolha a pessoa.');
+                end if;
+                pkg_ecloud_portal.definir_ativo(:P21_PESSOA_ID, 'S');
+                ```
+        }
+        execution {
+            sequence: 40
+        }
+        advanced {
+            executionMappingIdentifier: 1495180184
+        }
+        successMessage {
+            successMessage: Acesso ativado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @ativar-pessoa
+        }
+    )
+
+    process desativar-pessoa (
+        name: Desativar pessoa do portal
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P21_PESSOA_ID is null then
+                    raise_application_error(-20192, 'Escolha a pessoa.');
+                end if;
+                pkg_ecloud_portal.definir_ativo(:P21_PESSOA_ID, 'N');
+                ```
+        }
+        execution {
+            sequence: 45
+        }
+        advanced {
+            executionMappingIdentifier: 3245690457
+        }
+        successMessage {
+            successMessage: Acesso desativado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @desativar-pessoa
         }
     )
 

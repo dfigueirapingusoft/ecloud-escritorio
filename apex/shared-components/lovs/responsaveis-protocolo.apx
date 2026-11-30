@@ -1,0 +1,19 @@
+lov responsaveis-protocolo (
+    name: RESPONSAVEIS_PROTOCOLO
+    source {
+        type: sqlQuery
+        sqlQuery:
+            ```sql
+            -- Equipe ativa do escritório (sem as pessoas do portal).
+            select nome d, usuario_id r
+              from usuario
+             where ativo = 'S'
+               and perfil <> 'CLIENTE'
+             order by nome
+            ```
+    }
+    columnMapping {
+        return: R
+        display: D
+    }
+)

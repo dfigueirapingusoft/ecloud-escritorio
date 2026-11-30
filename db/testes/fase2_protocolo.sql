@@ -258,6 +258,9 @@ begin
                     || (pkg_ecloud_protocolo_arquivo.tamanho_maximo_bytes + 1) || '); end;', -20193));
     confere('nome com caminho do Windows é aceito pela extensão',
         not espera_erro(q'[begin pkg_ecloud_protocolo_arquivo.validar('C:\docs\Nota Fiscal.PDF', 10); end;]', -20193));
+    confere('rótulos das telas: situação e prioridade',
+        pkg_ecloud_protocolo.rotulo_situacao('AGUARDANDO_CLIENTE') = 'Aguardando o cliente'
+        and pkg_ecloud_protocolo.rotulo_prioridade('URGENTE') = 'Urgente');
 
     ----------------------------------------------------------------------------
     -- Convite do portal
@@ -352,6 +355,13 @@ begin
     confere('arquivo da nota interna fica interno',
         qtd('select count(*) from protocolo_arquivo where arquivo_id = ' || l_arq || q'[ and visivel_cliente = 'N']') = 1);
     commit;
+    l_clob := pkg_ecloud_protocolo.linha_do_tempo_html(l_p1, 122);
+    confere('linha do tempo do escritório: nota interna marcada e arquivo com link',
+        l_clob like '<ol class="ec-timeline">%</ol>'
+        and instr(l_clob, 'ec-timeline__item--interna') > 0
+        and instr(l_clob, 'Cliente costuma atrasar.') > 0
+        and instr(l_clob, 'planilha.xlsx') > 0
+        and instr(l_clob, '#arquivo-' || l_arq) > 0);
 
     ----------------------------------------------------------------------------
     -- Portal do cliente (perfil CLIENTE)
@@ -365,6 +375,12 @@ begin
     confere('portal não vê a nota interna', l_num = 0);
     select count(*) into l_num from protocolo_arquivo where protocolo_id = l_p1;
     confere('portal vê só o arquivo visível', l_num = 1);
+    l_clob := pkg_ecloud_protocolo.linha_do_tempo_html(l_p1, 132);
+    confere('linha do tempo do portal: sem a nota interna e o arquivo dela',
+        instr(l_clob, 'ec-timeline__item--interna') = 0
+        and instr(l_clob, 'Cliente costuma atrasar.') = 0
+        and instr(l_clob, 'planilha.xlsx') = 0
+        and instr(l_clob, 'ec-timeline__item') > 0);
     confere('portal: pode responder, não pode nota interna nem encerrar',
         pkg_ecloud_protocolo.pode(l_p1, 'RESPONDER') = 'S' and pkg_ecloud_protocolo.pode(l_p1, 'NOTA_INTERNA') = 'N'
         and pkg_ecloud_protocolo.pode(l_p1, 'ENCERRAR') = 'N');

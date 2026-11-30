@@ -1,0 +1,31 @@
+lov protocolo-prioridades (
+    name: PROTOCOLO_PRIORIDADES
+    source {
+        location: staticValues
+    }
+
+    entry protocolo-prioridades-1 (
+        sequence: 1
+        display: Baixa
+        return: BAIXA
+    )
+
+    entry protocolo-prioridades-2 (
+        sequence: 2
+        display: Normal
+        return: NORMAL
+    )
+
+    entry protocolo-prioridades-3 (
+        sequence: 3
+        display: Alta
+        return: ALTA
+    )
+
+    entry protocolo-prioridades-4 (
+        sequence: 4
+        display: Urgente
+        return: URGENTE
+    )
+
+)

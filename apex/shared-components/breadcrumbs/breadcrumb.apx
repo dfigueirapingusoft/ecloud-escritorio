@@ -488,4 +488,120 @@ breadcrumb breadcrumb (
         }
     )
 
+    entry protocolos (
+        name: Protocolos
+        pageNumber: 120
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 120
+            }
+        }
+    )
+
+    entry abrir-protocolo (
+        name: Abrir protocolo
+        pageNumber: 121
+        appearance {
+            parentEntry: @protocolos
+        }
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 121
+            }
+        }
+    )
+
+    entry protocolo (
+        name: &P122_NUMERO.
+        pageNumber: 122
+        appearance {
+            parentEntry: @protocolos
+        }
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 122
+            }
+        }
+    )
+
+    entry assuntos-protocolo (
+        name: Assuntos do protocolo
+        pageNumber: 123
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 123
+            }
+        }
+    )
+
+    entry meus-protocolos (
+        name: Meus protocolos
+        pageNumber: 130
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 130
+            }
+        }
+    )
+
+    entry abrir-meu-protocolo (
+        name: Abrir protocolo
+        pageNumber: 131
+        appearance {
+            parentEntry: @meus-protocolos
+        }
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 131
+            }
+        }
+    )
+
+    entry meu-protocolo (
+        name: &P132_NUMERO.
+        pageNumber: 132
+        appearance {
+            parentEntry: @meus-protocolos
+        }
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 132
+            }
+        }
+    )
+
+    entry minhas-notificacoes (
+        name: Minhas notificações
+        pageNumber: 135
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 135
+            }
+        }
+    )
+
 )

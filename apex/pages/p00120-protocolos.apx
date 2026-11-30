@@ -1,0 +1,460 @@
+page 120 (
+    name: Protocolos
+    alias: PROTOCOLOS
+    title: Protocolos
+    pageGroup: @protocolo
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region filtros (
+        name: Filtros
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noUI
+            ]
+        }
+    )
+
+    pageItem P120_VISAO (
+        type: selectList
+        label {
+            label: Mostrar
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @filtros
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC:Em aberto;ABERTOS,Comigo;COMIGO,Cliente respondeu;CLIENTE,Vencidos;VENCIDOS,Encerrados e cancelados;FECHADOS,Todos;TODOS
+            displayNullValue: false
+        }
+        settings {
+            pageActionOnSelection: submitPage
+            executeValidations: false
+        }
+        default {
+            type: static
+            staticValue: ABERTOS
+        }
+        sessionState {
+            storage: session
+        }
+    )
+
+    region protocolos (
+        name: Protocolos
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                -- O VPD limita ao escritório. P120_VISAO é o filtro rápido; o resto fica nos
+                -- filtros do relatório interativo.
+                select p.protocolo_id,
+                       p.numero,
+                       c.razao_social as cliente,
+                       p.titulo,
+                       a.nome as assunto,
+                       p.situacao,
+                       p.prioridade,
+                       p.responsavel_nome,
+                       p.prazo_em,
+                       case when p.prazo_em < trunc(current_date)
+                             and p.situacao in ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO_CLIENTE')
+                            then 'Vencido há ' || (trunc(current_date) - p.prazo_em) || ' dia(s)' end as atraso,
+                       cast(p.ultima_interacao_em as date) as ultima_interacao_em,
+                       case when p.situacao in ('ENCERRADO', 'CANCELADO') then null
+                            when p.situacao = 'AGUARDANDO_CLIENTE' then 'Cliente'
+                            else 'Escritório' end as quem_responde,
+                       case p.origem when 'CLIENTE' then 'Cliente' else 'Escritório' end as origem,
+                       cast(p.criado_em as date) as criado_em
+                  from protocolo p
+                  join cliente c
+                    on c.cliente_id = p.cliente_id
+                  left join protocolo_assunto a
+                    on a.assunto_id = p.assunto_id
+                 where case :P120_VISAO
+                           when 'ABERTOS'  then case when p.situacao in ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO_CLIENTE') then 1 end
+                           when 'COMIGO'   then case when p.situacao in ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO_CLIENTE')
+                                                      and p.responsavel_id = pkg_ecloud_ctx.usuario_id then 1 end
+                           when 'CLIENTE'  then case when p.situacao in ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO_CLIENTE')
+                                                      and p.ultima_interacao_lado = 'CLIENTE' then 1 end
+                           when 'VENCIDOS' then case when p.situacao in ('ABERTO', 'EM_ANDAMENTO', 'AGUARDANDO_CLIENTE')
+                                                      and p.prazo_em < trunc(current_date) then 1 end
+                           when 'FECHADOS' then case when p.situacao in ('ENCERRADO', 'CANCELADO') then 1 end
+                           else 1
+                       end = 1
+                ```
+            pageItemsToSubmit: P120_VISAO
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                page: 122
+                items: {
+                    P122_PROTOCOLO_ID: \#PROTOCOLO_ID#\
+                }
+                clearCache: 122
+            }
+            linkIcon: <span aria-label="Abrir"><span class="fa fa-edit" aria-hidden="true" title="Abrir"></span></span>
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: Nenhum protocolo nesta visão.
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column PROTOCOLO_ID (
+            type: hidden
+            heading {
+                heading: Protocolo
+            }
+            layout {
+                sequence: 1
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column NUMERO (
+            type: plainText
+            heading {
+                heading: Número
+            }
+            layout {
+                sequence: 2
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column CLIENTE (
+            type: plainText
+            heading {
+                heading: Cliente
+            }
+            layout {
+                sequence: 3
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column TITULO (
+            type: plainText
+            heading {
+                heading: Título
+            }
+            layout {
+                sequence: 4
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ASSUNTO (
+            type: plainText
+            heading {
+                heading: Assunto
+            }
+            layout {
+                sequence: 5
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SITUACAO (
+            type: plainTextBasedOnLov
+            heading {
+                heading: Situação
+            }
+            lov {
+                lov: @protocolo-situacoes
+            }
+            layout {
+                sequence: 6
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PRIORIDADE (
+            type: plainTextBasedOnLov
+            heading {
+                heading: Prioridade
+            }
+            lov {
+                lov: @protocolo-prioridades
+            }
+            layout {
+                sequence: 7
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column RESPONSAVEL_NOME (
+            type: plainText
+            heading {
+                heading: Responsável
+            }
+            layout {
+                sequence: 8
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PRAZO_EM (
+            type: plainText
+            heading {
+                heading: Prazo
+            }
+            layout {
+                sequence: 9
+            }
+            appearance {
+                formatMask: DD/MM/YYYY
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column ATRASO (
+            type: plainText
+            heading {
+                heading: Atraso
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ULTIMA_INTERACAO_EM (
+            type: plainText
+            heading {
+                heading: Última interação
+            }
+            layout {
+                sequence: 11
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column QUEM_RESPONDE (
+            type: plainText
+            heading {
+                heading: Com quem está
+            }
+            layout {
+                sequence: 12
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ORIGEM (
+            type: plainText
+            heading {
+                heading: Aberto por
+            }
+            layout {
+                sequence: 13
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column CRIADO_EM (
+            type: plainText
+            heading {
+                heading: Aberto em
+            }
+            layout {
+                sequence: 14
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        savedReport 9230399097 (
+            visibility: primaryDefault
+            view {
+                rowsPerPage: 50
+            }
+
+            displayColumn NUMERO (
+                sequence: 1
+            )
+
+            displayColumn CLIENTE (
+                sequence: 2
+            )
+
+            displayColumn TITULO (
+                sequence: 3
+            )
+
+            displayColumn ASSUNTO (
+                sequence: 4
+            )
+
+            displayColumn SITUACAO (
+                sequence: 5
+            )
+
+            displayColumn PRIORIDADE (
+                sequence: 6
+            )
+
+            displayColumn RESPONSAVEL_NOME (
+                sequence: 7
+            )
+
+            displayColumn PRAZO_EM (
+                sequence: 8
+            )
+
+            displayColumn ATRASO (
+                sequence: 9
+            )
+
+            displayColumn ULTIMA_INTERACAO_EM (
+                sequence: 10
+            )
+
+            displayColumn QUEM_RESPONDE (
+                sequence: 11
+            )
+
+            sort (
+                column: ULTIMA_INTERACAO_EM
+                sort {
+                    sequence: 1
+                    direction: desc
+                }
+            )
+
+        )
+    )
+
+    button abrir (
+        buttonName: ABRIR
+        label: Abrir protocolo
+        layout {
+            sequence: 10
+            region: @protocolos
+            slot: rightOfInteractiveReportSearchBar
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 121
+                clearCache: 121
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    branch voltar (
+        name: Voltar para a lista
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 120
+            }
+        }
+    )
+
+)

@@ -1,0 +1,1458 @@
+page 122 (
+    name: Protocolo
+    alias: PROTOCOLO
+    title: Protocolo &P122_NUMERO.
+    pageGroup: @protocolo
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+        deepLinking: true
+        pageAccessProtection: unrestricted
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region resumo (
+        name: Protocolo &P122_NUMERO.
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P122_PROTOCOLO_ID (
+        type: hidden
+        layout {
+            sequence: 1
+            region: @resumo
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: unrestricted
+        }
+    )
+
+    pageItem P122_ARQUIVO_ID (
+        type: hidden
+        layout {
+            sequence: 2
+            region: @resumo
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P122_NUMERO (
+        type: hidden
+        layout {
+            sequence: 3
+            region: @resumo
+            slot: regionBody
+        }
+    )
+
+    pageItem P122_CLIENTE (
+        type: displayOnly
+        label {
+            label: Cliente
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @resumo
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_TITULO (
+        type: displayOnly
+        label {
+            label: Título
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_SITUACAO (
+        type: displayOnly
+        label {
+            label: Situação
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @resumo
+            slot: regionBody
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_ASSUNTO (
+        type: displayOnly
+        label {
+            label: Assunto
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_PRIORIDADE (
+        type: displayOnly
+        label {
+            label: Prioridade
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_PRAZO (
+        type: displayOnly
+        label {
+            label: Prazo
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_RESPONSAVEL (
+        type: displayOnly
+        label {
+            label: Responsável
+            alignment: right
+        }
+        layout {
+            sequence: 70
+            region: @resumo
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_ABERTURA (
+        type: displayOnly
+        label {
+            label: Aberto
+            alignment: right
+        }
+        layout {
+            sequence: 80
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P122_AVALIACAO (
+        type: displayOnly
+        label {
+            label: Avaliação do cliente
+            alignment: right
+        }
+        layout {
+            sequence: 90
+            region: @resumo
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P122_AVALIACAO
+        }
+    )
+
+    region linha-do-tempo (
+        name: Linha do tempo
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                -- Interações e arquivos (o VPD esconde do cliente as notas internas).
+                return pkg_ecloud_protocolo.linha_do_tempo_html(:P122_PROTOCOLO_ID, 122);
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region responder (
+        name: Responder ou anotar
+        type: staticContent
+        layout {
+            sequence: 40
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'RESPONDER') = 'S' or pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'NOTA_INTERNA') = 'S'
+        }
+    )
+
+    pageItem P122_TEXTO (
+        type: textarea
+        label {
+            label: Mensagem
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @responder
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 4000
+        }
+        help {
+            inlineHelpText: A nota interna fica só para a equipe; a mensagem vai para o cliente.
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P122_ARQUIVOS (
+        type: fileUpload
+        label {
+            label: Arquivos (até 10 por vez, 25 MB cada)
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @responder
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        help {
+            inlineHelpText: PDF, XML, imagens, planilhas, documentos do Word, CSV, TXT, OFX ou ZIP.
+        }
+        display {
+            displayAs: inlineDropzone
+            dropzoneTitle: Arraste os arquivos aqui
+            dropzoneDesc: ou clique para escolher
+        }
+        storage {
+            type: appTempFiles
+            purgeFileAt: endOfRequest
+            fileTypes: .pdf,.xml,.jpg,.jpeg,.png,.xlsx,.xls,.docx,.doc,.csv,.txt,.ofx,.zip
+            maxFileSize: 25600
+            allowMultipleFiles: true
+        }
+    )
+
+    pageItem P122_AGUARDAR (
+        type: switch
+        label {
+            label: Aguardar a resposta do cliente
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @responder
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: N
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button nota-interna (
+        buttonName: NOTA_INTERNA
+        label: Salvar nota interna
+        layout {
+            sequence: 10
+            region: @responder
+            slot: previous
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'NOTA_INTERNA') = 'S'
+        }
+    )
+
+    button responder (
+        buttonName: RESPONDER
+        label: Enviar resposta
+        layout {
+            sequence: 20
+            region: @responder
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'RESPONDER') = 'S'
+        }
+    )
+
+    region gerenciar (
+        name: Andamento
+        type: staticContent
+        layout {
+            sequence: 50
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'SITUACAO') = 'S' or pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'ATRIBUIR') = 'S' or pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'ENCERRAR') = 'S' or pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'REABRIR') = 'S' or pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'CANCELAR') = 'S'
+        }
+    )
+
+    pageItem P122_NOVA_SITUACAO (
+        type: selectList
+        label {
+            label: Situação
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @gerenciar
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC:Em andamento;EM_ANDAMENTO,Aguardando o cliente;AGUARDANDO_CLIENTE
+            displayNullValue: true
+            nullDisplayValue: - Escolha -
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P122_NOVO_RESPONSAVEL_ID (
+        type: selectList
+        label {
+            label: Responsável
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @gerenciar
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @responsaveis-protocolo
+            displayNullValue: true
+            nullDisplayValue: - Sem responsável -
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P122_MOTIVO (
+        type: textarea
+        label {
+            label: Motivo (encerrar, reabrir ou cancelar)
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @gerenciar
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 4000
+        }
+        help {
+            inlineHelpText: Ao encerrar, o motivo vai para o cliente no aviso.
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button mudar-situacao (
+        buttonName: MUDAR_SITUACAO
+        label: Mudar situação
+        layout {
+            sequence: 10
+            region: @gerenciar
+            slot: previous
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'SITUACAO') = 'S'
+        }
+    )
+
+    button atribuir (
+        buttonName: ATRIBUIR
+        label: Atribuir
+        layout {
+            sequence: 20
+            region: @gerenciar
+            slot: previous
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'ATRIBUIR') = 'S'
+        }
+    )
+
+    button cancelar (
+        buttonName: CANCELAR
+        label: Cancelar protocolo
+        layout {
+            sequence: 10
+            region: @gerenciar
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Cancelar este protocolo? O cliente recebe o aviso e os links deixam de valer.
+            style: danger
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'CANCELAR') = 'S'
+        }
+    )
+
+    button reabrir (
+        buttonName: REABRIR
+        label: Reabrir
+        layout {
+            sequence: 10
+            region: @gerenciar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'REABRIR') = 'S'
+        }
+    )
+
+    button encerrar (
+        buttonName: ENCERRAR
+        label: Encerrar protocolo
+        layout {
+            sequence: 20
+            region: @gerenciar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Encerrar este protocolo? O cliente recebe o aviso e pode avaliar o atendimento.
+            style: information
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'ENCERRAR') = 'S'
+        }
+    )
+
+    region alterar (
+        name: Assunto, prioridade e prazo
+        type: staticContent
+        layout {
+            sequence: 60
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'ALTERAR') = 'S'
+        }
+    )
+
+    pageItem P122_NOVO_ASSUNTO_ID (
+        type: selectList
+        label {
+            label: Assunto
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @alterar
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @protocolo-assuntos
+            displayNullValue: true
+            nullDisplayValue: - Outro assunto -
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P122_NOVA_PRIORIDADE (
+        type: selectList
+        label {
+            label: Prioridade
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @alterar
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @protocolo-prioridades
+            displayNullValue: false
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P122_NOVO_PRAZO (
+        type: datePicker
+        label {
+            label: Prazo
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @alterar
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button alterar (
+        buttonName: ALTERAR
+        label: Salvar alterações
+        layout {
+            sequence: 10
+            region: @alterar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P122_PROTOCOLO_ID, 'ALTERAR') = 'S'
+        }
+    )
+
+    region arquivos (
+        name: Remover arquivo
+        type: staticContent
+        layout {
+            sequence: 70
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: rowsReturned
+            sqlQuery: select 1 from protocolo_arquivo where protocolo_id = :P122_PROTOCOLO_ID and situacao = 'ARMAZENADO'
+        }
+    )
+
+    pageItem P122_REMOVER_ARQUIVO_ID (
+        type: selectList
+        label {
+            label: Arquivo
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @arquivos
+            slot: regionBody
+            columnSpan: 8
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select nome_original || ' (' || to_char(cast(criado_em as date), 'DD/MM/YYYY HH24:MI') || ', '
+                       || coalesce(enviado_por_nome, case lado when 'CLIENTE' then 'cliente' else 'escritório' end) || ')' d,
+                       arquivo_id r
+                  from protocolo_arquivo
+                 where protocolo_id = :P122_PROTOCOLO_ID
+                   and situacao = 'ARMAZENADO'
+                 order by criado_em
+                ```
+            displayNullValue: true
+            nullDisplayValue: - Escolha -
+        }
+        help {
+            inlineHelpText: O arquivo sai do armazenamento; a linha do tempo mostra que foi removido.
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button remover-arquivo (
+        buttonName: REMOVER_ARQUIVO
+        label: Remover arquivo
+        layout {
+            sequence: 10
+            region: @arquivos
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Remover este arquivo de vez? Ninguém poderá baixá-lo depois.
+            style: danger
+        }
+    )
+
+    region avisos (
+        name: Avisos enviados
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select cast(n.criado_em as date) as criado_em,
+                       initcap(replace(n.evento, '_', ' ')) as evento,
+                       case n.canal when 'WHATSAPP' then 'WhatsApp' else 'E-mail' end as canal,
+                       coalesce(n.nome, n.destino) as para,
+                       case n.situacao
+                           when 'PENDENTE' then 'Na fila'
+                           when 'ENVIADO'  then 'Enviado'
+                           when 'ERRO'     then 'Falhou'
+                           when 'IGNORADO' then 'Não enviado'
+                           when 'AGRUPADO' then 'Junto com outro aviso'
+                       end as situacao,
+                       n.tentativas,
+                       cast(n.enviado_em as date) as enviado_em,
+                       n.erro
+                  from protocolo_notificacao n
+                 where n.protocolo_id = :P122_PROTOCOLO_ID
+                 order by n.criado_em desc, n.notificacao_id desc
+                ```
+            pageItemsToSubmit: P122_PROTOCOLO_ID
+        }
+        layout {
+            sequence: 80
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--altRowsDefault
+            ]
+        }
+        messages {
+            whenNoDataFound: Nenhum aviso para este protocolo.
+        }
+
+        column CRIADO_EM (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Criado em
+            }
+            layout {
+                sequence: 1
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+        )
+
+        column EVENTO (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Evento
+            }
+            layout {
+                sequence: 2
+            }
+        )
+
+        column CANAL (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Canal
+            }
+            layout {
+                sequence: 3
+            }
+        )
+
+        column PARA (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Para
+            }
+            layout {
+                sequence: 4
+            }
+        )
+
+        column SITUACAO (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Situação
+            }
+            layout {
+                sequence: 5
+            }
+        )
+
+        column TENTATIVAS (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Tentativas
+            }
+            layout {
+                sequence: 6
+            }
+        )
+
+        column ENVIADO_EM (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Enviado em
+            }
+            layout {
+                sequence: 7
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+        )
+
+        column ERRO (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: Erro
+            }
+            layout {
+                sequence: 8
+            }
+        )
+    )
+
+    pageItem P122_NOTIFICACAO_ID (
+        type: selectList
+        label {
+            label: Aviso para mandar de novo
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @avisos
+            slot: regionBody
+            columnSpan: 8
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select to_char(cast(criado_em as date), 'DD/MM/YYYY HH24:MI') || ' - '
+                       || case canal when 'WHATSAPP' then 'WhatsApp' else 'E-mail' end || ' para '
+                       || coalesce(nome, destino) d,
+                       notificacao_id r
+                  from protocolo_notificacao
+                 where protocolo_id = :P122_PROTOCOLO_ID
+                   and situacao in ('ERRO', 'IGNORADO')
+                 order by criado_em desc
+                ```
+            displayNullValue: true
+            nullDisplayValue: - Escolha -
+        }
+        serverSideCondition {
+            type: rowsReturned
+            sqlQuery:
+                ```sql
+                select 1 from protocolo_notificacao
+                 where protocolo_id = :P122_PROTOCOLO_ID and situacao in ('ERRO', 'IGNORADO')
+                ```
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button reenviar (
+        buttonName: REENVIAR
+        label: Mandar de novo
+        layout {
+            sequence: 10
+            region: @avisos
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: rowsReturned
+            sqlQuery: select 1 from protocolo_notificacao where protocolo_id = :P122_PROTOCOLO_ID and situacao in ('ERRO', 'IGNORADO')
+        }
+    )
+
+    process baixar-arquivo (
+        name: Baixar arquivo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Link assinado de 5 minutos do Worker de mídia (o VPD confere o acesso).
+                apex_util.redirect_url(pkg_ecloud_protocolo_arquivo.link_download(:P122_ARQUIVO_ID));
+                ```
+        }
+        execution {
+            sequence: 5
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 1803546095
+        }
+        serverSideCondition {
+            type: request=Value
+            value: ARQUIVO
+        }
+    )
+
+    process carregar (
+        name: Carregar protocolo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Resumo do protocolo. O VPD limita ao escritório, ao cliente do portal ou ao link.
+                for p in (select p.numero, c.razao_social as cliente, p.titulo, p.situacao, a.nome as assunto,
+                                 p.prioridade, p.prazo_em, p.responsavel_nome, p.criado_em, p.aberto_por_nome,
+                                 p.origem, p.avaliacao, p.avaliacao_comentario, p.assunto_id, p.responsavel_id
+                            from protocolo p
+                            left join cliente c on c.cliente_id = p.cliente_id
+                            left join protocolo_assunto a on a.assunto_id = p.assunto_id
+                           where p.protocolo_id = :P122_PROTOCOLO_ID)
+                loop
+                    :P122_NUMERO      := p.numero;
+                    :P122_TITULO      := p.titulo;
+                    :P122_SITUACAO    := pkg_ecloud_protocolo.rotulo_situacao(p.situacao);
+                    :P122_ASSUNTO     := coalesce(p.assunto, '-');
+                    :P122_PRIORIDADE  := pkg_ecloud_protocolo.rotulo_prioridade(p.prioridade);
+                    :P122_PRAZO       := coalesce(to_char(p.prazo_em, 'DD/MM/YYYY'), 'Sem prazo');
+                    :P122_RESPONSAVEL := coalesce(p.responsavel_nome, 'Ainda sem responsável');
+                    :P122_ABERTURA    := to_char(p.criado_em, 'DD/MM/YYYY HH24:MI') || ' por '
+                                         || coalesce(p.aberto_por_nome, case p.origem when 'CLIENTE' then 'cliente' else 'escritório' end);
+                    :P122_AVALIACAO   := case when p.avaliacao is not null then
+                                             replace(rpad(' ', p.avaliacao), ' ', '★') || replace(rpad(' ', 5 - p.avaliacao), ' ', '☆')
+                                             || case when p.avaliacao_comentario is not null then ' - ' || p.avaliacao_comentario end
+                                         end;
+                    :P122_CLIENTE          := p.cliente;
+                    :P122_NOVO_ASSUNTO_ID  := p.assunto_id;
+                    :P122_NOVA_PRIORIDADE  := p.prioridade;
+                    :P122_NOVO_PRAZO       := to_char(p.prazo_em, 'DD/MM/YYYY');
+                    :P122_NOVO_RESPONSAVEL_ID := p.responsavel_id;
+                end loop;
+                if :P122_NUMERO is null then
+                    raise_application_error(-20190, 'Protocolo não encontrado.');
+                end if;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 2995962604
+        }
+    )
+
+    process responder (
+        name: Enviar resposta
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                    l_id number;
+                begin
+                    l_id := pkg_ecloud_protocolo.responder(:P122_PROTOCOLO_ID, :P122_TEXTO, :P122_ARQUIVOS, nvl(:P122_AGUARDAR, 'N'));
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 4841297151
+        }
+        successMessage {
+            successMessage: Resposta enviada. O cliente vai receber o aviso.
+        }
+        serverSideCondition {
+            whenButtonPressed: @responder
+        }
+    )
+
+    process nota-interna (
+        name: Salvar nota interna
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                    l_id number;
+                begin
+                    l_id := pkg_ecloud_protocolo.nota_interna(:P122_PROTOCOLO_ID, :P122_TEXTO, :P122_ARQUIVOS);
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+        }
+        advanced {
+            executionMappingIdentifier: 6078035625
+        }
+        successMessage {
+            successMessage: Nota interna salva.
+        }
+        serverSideCondition {
+            whenButtonPressed: @nota-interna
+        }
+    )
+
+    process mudar-situacao (
+        name: Mudar situação
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.mudar_situacao(:P122_PROTOCOLO_ID, :P122_NOVA_SITUACAO, :P122_MOTIVO);
+                ```
+        }
+        execution {
+            sequence: 30
+        }
+        advanced {
+            executionMappingIdentifier: 9146137653
+        }
+        successMessage {
+            successMessage: Situação alterada.
+        }
+        serverSideCondition {
+            whenButtonPressed: @mudar-situacao
+        }
+    )
+
+    process atribuir (
+        name: Atribuir
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.atribuir(:P122_PROTOCOLO_ID, :P122_NOVO_RESPONSAVEL_ID);
+                ```
+        }
+        execution {
+            sequence: 40
+        }
+        advanced {
+            executionMappingIdentifier: 9600344552
+        }
+        successMessage {
+            successMessage: Responsável alterado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @atribuir
+        }
+    )
+
+    process alterar (
+        name: Salvar alterações
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.alterar(:P122_PROTOCOLO_ID, :P122_NOVO_ASSUNTO_ID, :P122_NOVA_PRIORIDADE,
+                                             to_date(:P122_NOVO_PRAZO, 'DD/MM/YYYY'));
+                ```
+        }
+        execution {
+            sequence: 50
+        }
+        advanced {
+            executionMappingIdentifier: 5821503797
+        }
+        successMessage {
+            successMessage: Protocolo alterado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @alterar
+        }
+    )
+
+    process encerrar (
+        name: Encerrar
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.encerrar(:P122_PROTOCOLO_ID, :P122_MOTIVO);
+                ```
+        }
+        execution {
+            sequence: 60
+        }
+        advanced {
+            executionMappingIdentifier: 3459690029
+        }
+        successMessage {
+            successMessage: Protocolo encerrado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @encerrar
+        }
+    )
+
+    process reabrir (
+        name: Reabrir
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.reabrir(:P122_PROTOCOLO_ID, :P122_MOTIVO);
+                ```
+        }
+        execution {
+            sequence: 70
+        }
+        advanced {
+            executionMappingIdentifier: 8887972712
+        }
+        successMessage {
+            successMessage: Protocolo reaberto.
+        }
+        serverSideCondition {
+            whenButtonPressed: @reabrir
+        }
+    )
+
+    process cancelar (
+        name: Cancelar
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.cancelar(:P122_PROTOCOLO_ID, :P122_MOTIVO);
+                ```
+        }
+        execution {
+            sequence: 80
+        }
+        advanced {
+            executionMappingIdentifier: 1877709779
+        }
+        successMessage {
+            successMessage: Protocolo cancelado.
+        }
+        serverSideCondition {
+            whenButtonPressed: @cancelar
+        }
+    )
+
+    process remover-arquivo (
+        name: Remover arquivo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P122_REMOVER_ARQUIVO_ID is null then
+                    raise_application_error(-20192, 'Escolha o arquivo que vai remover.');
+                end if;
+                pkg_ecloud_protocolo_arquivo.remover(:P122_REMOVER_ARQUIVO_ID);
+                ```
+        }
+        execution {
+            sequence: 90
+        }
+        advanced {
+            executionMappingIdentifier: 7398314809
+        }
+        successMessage {
+            successMessage: Arquivo removido.
+        }
+        serverSideCondition {
+            whenButtonPressed: @remover-arquivo
+        }
+    )
+
+    process reenviar (
+        name: Mandar aviso de novo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P122_NOTIFICACAO_ID is null then
+                    raise_application_error(-20192, 'Escolha o aviso que vai mandar de novo.');
+                end if;
+                pkg_ecloud_protocolo_notif.reenviar(:P122_NOTIFICACAO_ID);
+                ```
+        }
+        execution {
+            sequence: 100
+        }
+        advanced {
+            executionMappingIdentifier: 6938283910
+        }
+        successMessage {
+            successMessage: O aviso voltou para a fila.
+        }
+        serverSideCondition {
+            whenButtonPressed: @reenviar
+        }
+    )
+
+    branch voltar (
+        name: Voltar para o protocolo
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 122
+            }
+        }
+    )
+
+)

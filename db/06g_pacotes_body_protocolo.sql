@@ -2033,5 +2033,119 @@ as
             pkg_ecloud_ctx.restaurar(l_ctx);
             raise;
     end revisar_prazos;
+
+    ----------------------------------------------------------------------------
+    -- Apoio às telas
+    ----------------------------------------------------------------------------
+    function rotulo_situacao(p_situacao in varchar2) return varchar2 deterministic is
+    begin
+        return case p_situacao
+                   when c_sit_aberto     then 'Aberto'
+                   when c_sit_andamento  then 'Em andamento'
+                   when c_sit_aguardando then 'Aguardando o cliente'
+                   when c_sit_encerrado  then 'Encerrado'
+                   when c_sit_cancelado  then 'Cancelado'
+                   else p_situacao
+               end;
+    end rotulo_situacao;
+
+    function rotulo_prioridade(p_prioridade in varchar2) return varchar2 deterministic is
+    begin
+        return case p_prioridade
+                   when 'BAIXA'   then 'Baixa'
+                   when 'NORMAL'  then 'Normal'
+                   when 'ALTA'    then 'Alta'
+                   when 'URGENTE' then 'Urgente'
+                   else p_prioridade
+               end;
+    end rotulo_prioridade;
+
+    function linha_do_tempo_html(p_protocolo_id in number, p_pagina in pls_integer) return clob is
+        l_html  clob;
+        l_item  varchar2(30) := 'P' || p_pagina || '_ARQUIVO_ID';
+        l_apex  boolean := sys_context('APEX$SESSION', 'APP_SESSION') is not null;
+        l_url   varchar2(4000);
+        l_arqs  varchar2(32767);
+
+        function esc(p_texto in varchar2) return varchar2 is
+        begin
+            -- quebras de linha do texto viram <br> depois de escapar
+            return replace(apex_escape.html(p_texto), chr(10), '<br>');
+        end esc;
+
+        function tamanho(p_bytes in number) return varchar2 is
+        begin
+            return case
+                       when p_bytes >= 1048576 then to_char(round(p_bytes / 1048576, 1), 'FM9990D0', 'nls_numeric_characters='',.''') || ' MB'
+                       when p_bytes >= 1024    then to_char(ceil(p_bytes / 1024)) || ' KB'
+                       else to_char(p_bytes) || ' bytes'
+                   end;
+        end tamanho;
+
+        function acao(p_tipo in varchar2, p_de in varchar2, p_para in varchar2) return varchar2 is
+        begin
+            return case p_tipo
+                       when 'ABERTURA'         then 'abriu o protocolo'
+                       when 'MENSAGEM'         then 'escreveu'
+                       when 'NOTA_INTERNA'     then 'nota interna (o cliente não vê)'
+                       when 'ARQUIVO'          then 'enviou arquivos'
+                       when 'SITUACAO'         then 'mudou a situação: ' || rotulo_situacao(p_de) || ' → ' || rotulo_situacao(p_para)
+                       when 'RESPONSAVEL'      then 'mudou o responsável (o cliente não vê)'
+                       when 'ENCERRAMENTO'     then 'encerrou o protocolo'
+                       when 'REABERTURA'       then 'reabriu o protocolo'
+                       when 'CANCELAMENTO'     then 'cancelou o protocolo'
+                       when 'AVALIACAO'        then 'avaliou o atendimento'
+                       when 'ARQUIVO_REMOVIDO' then 'removeu um arquivo'
+                       else lower(p_tipo)
+                   end;
+        end acao;
+    begin
+        l_html := '<ol class="ec-timeline">';
+        -- o VPD limita as linhas ao escritório, ao cliente do portal ou ao link
+        for i in (select interacao_id, tipo, texto, situacao_de, situacao_para, visivel_cliente,
+                         autor_nome, autor_lado, criado_em
+                    from protocolo_interacao
+                   where protocolo_id = p_protocolo_id
+                   order by criado_em, interacao_id)
+        loop
+            l_arqs := null;
+            for a in (select arquivo_id, nome_original, bytes, situacao
+                        from protocolo_arquivo
+                       where interacao_id = i.interacao_id
+                         and protocolo_id = p_protocolo_id
+                       order by arquivo_id)
+            loop
+                if a.situacao = 'ARMAZENADO' then
+                    l_url := case when l_apex then
+                                 apex_page.get_url(p_page    => p_pagina,
+                                                   p_request => 'ARQUIVO',
+                                                   p_items   => l_item,
+                                                   p_values  => to_char(a.arquivo_id))
+                             else '#arquivo-' || a.arquivo_id end;
+                    l_arqs := l_arqs || '<li><span class="fa fa-paperclip" aria-hidden="true"></span> <a href="'
+                           || apex_escape.html_attribute(l_url) || '" target="_blank" rel="noopener">'
+                           || esc(a.nome_original) || '</a> <span class="ec-timeline__size">('
+                           || tamanho(a.bytes) || ')</span></li>';
+                else
+                    l_arqs := l_arqs || '<li class="is-removed"><span class="fa fa-ban" aria-hidden="true"></span> '
+                           || esc(a.nome_original) || ' (removido)</li>';
+                end if;
+            end loop;
+
+            l_html := l_html
+                || '<li class="ec-timeline__item ec-timeline__item--' || lower(i.autor_lado)
+                || case when i.visivel_cliente = 'N' then ' ec-timeline__item--interna' end || '">'
+                || '<div class="ec-timeline__head"><strong>'
+                || esc(coalesce(i.autor_nome, case i.autor_lado when c_lado_sistema then 'Ecloud'
+                                                                when c_lado_cliente then 'Cliente'
+                                                                else 'Escritório' end))
+                || '</strong> <span class="ec-timeline__acao">' || esc(acao(i.tipo, i.situacao_de, i.situacao_para))
+                || '</span> <time>' || to_char(i.criado_em, 'DD/MM/YYYY HH24:MI') || '</time></div>'
+                || case when i.texto is not null then '<div class="ec-timeline__texto">' || esc(i.texto) || '</div>' end
+                || case when l_arqs is not null then '<ul class="ec-timeline__arquivos">' || l_arqs || '</ul>' end
+                || '</li>';
+        end loop;
+        return l_html || '</ol>';
+    end linha_do_tempo_html;
 end pkg_ecloud_protocolo;
 /

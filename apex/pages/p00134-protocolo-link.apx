@@ -1,0 +1,741 @@
+page 134 (
+    name: Protocolo pelo link
+    alias: PROTOCOLO-LINK
+    title: Protocolo &P134_NUMERO.
+    pageGroup: @protocolo
+    appearance {
+        pageTemplate: @/minimal-no-navigation
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authentication: public
+        pageAccessProtection: argumentsMustHaveChecksum
+    }
+
+    region sem-link (
+        name: Link vencido
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Este link não vale mais ou a sessão terminou. Abra de novo o link que você recebeu,
+                peça um link novo ao escritório ou <a href="&LOGIN_URL.">entre no portal</a>.</p>
+                ```
+        }
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P134_PROTOCOLO_ID is null
+        }
+    )
+
+    region resumo (
+        name: Protocolo &P134_NUMERO.
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P134_PROTOCOLO_ID is not null
+        }
+    )
+
+    pageItem P134_PROTOCOLO_ID (
+        type: hidden
+        layout {
+            sequence: 1
+            region: @resumo
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P134_ARQUIVO_ID (
+        type: hidden
+        layout {
+            sequence: 2
+            region: @resumo
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P134_NUMERO (
+        type: hidden
+        layout {
+            sequence: 3
+            region: @resumo
+            slot: regionBody
+        }
+    )
+
+    pageItem P134_TITULO (
+        type: displayOnly
+        label {
+            label: Título
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @resumo
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_SITUACAO (
+        type: displayOnly
+        label {
+            label: Situação
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @resumo
+            slot: regionBody
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_ASSUNTO (
+        type: displayOnly
+        label {
+            label: Assunto
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_PRIORIDADE (
+        type: displayOnly
+        label {
+            label: Prioridade
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_PRAZO (
+        type: displayOnly
+        label {
+            label: Prazo
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_RESPONSAVEL (
+        type: displayOnly
+        label {
+            label: Responsável
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @resumo
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_ABERTURA (
+        type: displayOnly
+        label {
+            label: Aberto
+            alignment: right
+        }
+        layout {
+            sequence: 70
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P134_AVALIACAO (
+        type: displayOnly
+        label {
+            label: Sua avaliação
+            alignment: right
+        }
+        layout {
+            sequence: 80
+            region: @resumo
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P134_AVALIACAO
+        }
+    )
+
+    region linha-do-tempo (
+        name: Linha do tempo
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                -- Interações e arquivos (o VPD esconde do cliente as notas internas).
+                return pkg_ecloud_protocolo.linha_do_tempo_html(:P134_PROTOCOLO_ID, 134);
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P134_PROTOCOLO_ID
+        }
+    )
+
+    region responder (
+        name: Responder
+        type: staticContent
+        layout {
+            sequence: 40
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P134_PROTOCOLO_ID, 'RESPONDER') = 'S'
+        }
+    )
+
+    pageItem P134_TEXTO (
+        type: textarea
+        label {
+            label: Mensagem
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @responder
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 4000
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P134_ARQUIVOS (
+        type: fileUpload
+        label {
+            label: Arquivos (até 10 por vez, 25 MB cada)
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @responder
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        help {
+            inlineHelpText: PDF, XML, imagens, planilhas, documentos do Word, CSV, TXT, OFX ou ZIP.
+        }
+        display {
+            displayAs: inlineDropzone
+            dropzoneTitle: Arraste os arquivos aqui
+            dropzoneDesc: ou clique para escolher
+        }
+        storage {
+            type: appTempFiles
+            purgeFileAt: endOfRequest
+            fileTypes: .pdf,.xml,.jpg,.jpeg,.png,.xlsx,.xls,.docx,.doc,.csv,.txt,.ofx,.zip
+            maxFileSize: 25600
+            allowMultipleFiles: true
+        }
+    )
+
+    button responder (
+        buttonName: RESPONDER
+        label: Enviar
+        layout {
+            sequence: 20
+            region: @responder
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P134_PROTOCOLO_ID, 'RESPONDER') = 'S'
+        }
+    )
+
+    region reabrir-regiao (
+        name: Reabrir o protocolo
+        type: staticContent
+        layout {
+            sequence: 50
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P134_PROTOCOLO_ID, 'REABRIR') = 'S'
+        }
+    )
+
+    pageItem P134_MOTIVO_REABERTURA (
+        type: textarea
+        label {
+            label: Por que reabrir?
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @reabrir-regiao
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 4000
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button reabrir (
+        buttonName: REABRIR
+        label: Reabrir
+        layout {
+            sequence: 10
+            region: @reabrir-regiao
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    region avaliar-regiao (
+        name: Como foi o atendimento?
+        type: staticContent
+        layout {
+            sequence: 60
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: pkg_ecloud_protocolo.pode(:P134_PROTOCOLO_ID, 'AVALIAR') = 'S'
+        }
+    )
+
+    pageItem P134_NOTA (
+        type: starRating
+        label {
+            label: Sua nota
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @avaliar-regiao
+            slot: regionBody
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P134_COMENTARIO (
+        type: textarea
+        label {
+            label: Comentário (opcional)
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @avaliar-regiao
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 1000
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button avaliar (
+        buttonName: AVALIAR
+        label: Enviar avaliação
+        layout {
+            sequence: 10
+            region: @avaliar-regiao
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    region portal (
+        name: Portal do cliente
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Tem acesso ao portal? <a href="&LOGIN_URL.">Entre</a> para ver todos os protocolos da sua empresa
+                e abrir novos pedidos.</p>
+                ```
+        }
+        layout {
+            sequence: 90
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P134_PROTOCOLO_ID is not null
+        }
+    )
+
+    process protocolo-do-link (
+        name: Protocolo do link
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- O protocolo vem do link ligado a esta sessão (PKG_ECLOUD_CTX), nunca da URL.
+                :P134_PROTOCOLO_ID := pkg_ecloud_ctx.protocolo_id;
+                ```
+        }
+        execution {
+            sequence: 1
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 4301972344
+        }
+    )
+
+    process baixar-arquivo (
+        name: Baixar arquivo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Link assinado de 5 minutos do Worker de mídia (o VPD confere o acesso).
+                apex_util.redirect_url(pkg_ecloud_protocolo_arquivo.link_download(:P134_ARQUIVO_ID));
+                ```
+        }
+        execution {
+            sequence: 5
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 4154319514
+        }
+        serverSideCondition {
+            type: request=Value
+            value: ARQUIVO
+        }
+    )
+
+    process carregar (
+        name: Carregar protocolo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Resumo do protocolo. O VPD limita ao escritório, ao cliente do portal ou ao link.
+                for p in (select p.numero, c.razao_social as cliente, p.titulo, p.situacao, a.nome as assunto,
+                                 p.prioridade, p.prazo_em, p.responsavel_nome, p.criado_em, p.aberto_por_nome,
+                                 p.origem, p.avaliacao, p.avaliacao_comentario, p.assunto_id, p.responsavel_id
+                            from protocolo p
+                            left join cliente c on c.cliente_id = p.cliente_id
+                            left join protocolo_assunto a on a.assunto_id = p.assunto_id
+                           where p.protocolo_id = :P134_PROTOCOLO_ID)
+                loop
+                    :P134_NUMERO      := p.numero;
+                    :P134_TITULO      := p.titulo;
+                    :P134_SITUACAO    := pkg_ecloud_protocolo.rotulo_situacao(p.situacao);
+                    :P134_ASSUNTO     := coalesce(p.assunto, '-');
+                    :P134_PRIORIDADE  := pkg_ecloud_protocolo.rotulo_prioridade(p.prioridade);
+                    :P134_PRAZO       := coalesce(to_char(p.prazo_em, 'DD/MM/YYYY'), 'Sem prazo');
+                    :P134_RESPONSAVEL := coalesce(p.responsavel_nome, 'Ainda sem responsável');
+                    :P134_ABERTURA    := to_char(p.criado_em, 'DD/MM/YYYY HH24:MI') || ' por '
+                                         || coalesce(p.aberto_por_nome, case p.origem when 'CLIENTE' then 'cliente' else 'escritório' end);
+                    :P134_AVALIACAO   := case when p.avaliacao is not null then
+                                             replace(rpad(' ', p.avaliacao), ' ', '★') || replace(rpad(' ', 5 - p.avaliacao), ' ', '☆')
+                                             || case when p.avaliacao_comentario is not null then ' - ' || p.avaliacao_comentario end
+                                         end;
+                end loop;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 4900568891
+        }
+    )
+
+    process responder (
+        name: Enviar
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                    l_id number;
+                begin
+                    l_id := pkg_ecloud_protocolo.responder(:P134_PROTOCOLO_ID, :P134_TEXTO, :P134_ARQUIVOS);
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 2622488050
+        }
+        successMessage {
+            successMessage: Mensagem enviada. O escritório vai receber o aviso.
+        }
+        serverSideCondition {
+            whenButtonPressed: @responder
+        }
+    )
+
+    process reabrir (
+        name: Reabrir
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_protocolo.reabrir(:P134_PROTOCOLO_ID, :P134_MOTIVO_REABERTURA);
+                ```
+        }
+        execution {
+            sequence: 20
+        }
+        advanced {
+            executionMappingIdentifier: 1787866863
+        }
+        successMessage {
+            successMessage: Protocolo reaberto.
+        }
+        serverSideCondition {
+            whenButtonPressed: @reabrir
+        }
+    )
+
+    process avaliar (
+        name: Avaliar
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P134_NOTA is null then
+                    raise_application_error(-20192, 'Escolha uma nota de 1 a 5.');
+                end if;
+                pkg_ecloud_protocolo.avaliar(:P134_PROTOCOLO_ID, to_number(:P134_NOTA), :P134_COMENTARIO);
+                ```
+        }
+        execution {
+            sequence: 30
+        }
+        advanced {
+            executionMappingIdentifier: 5458591770
+        }
+        successMessage {
+            successMessage: Obrigado pela avaliação.
+        }
+        serverSideCondition {
+            whenButtonPressed: @avaliar
+        }
+    )
+
+    branch voltar (
+        name: Voltar para o protocolo
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 134
+            }
+        }
+    )
+
+)

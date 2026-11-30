@@ -1,0 +1,248 @@
+page 135 (
+    name: Minhas notificações
+    alias: MINHAS-NOTIFICACOES
+    title: Minhas notificações
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region avisos (
+        name: Como você quer receber os avisos
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Os avisos dos protocolos (abertura, respostas, arquivos, encerramento) chegam pelos canais marcados.
+                Pelo WhatsApp vai só um resumo com o link, nunca o conteúdo.</p>
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P135_EMAIL (
+        type: displayOnly
+        label {
+            label: E-mail
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @avisos
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P135_NOTIFICAR_EMAIL (
+        type: switch
+        label {
+            label: Avisos por e-mail
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @avisos
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+    )
+
+    pageItem P135_CELULAR (
+        type: textField
+        label {
+            label: Celular com DDD
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @avisos
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 20
+        }
+        help {
+            inlineHelpText: Por exemplo: (51) 99999-0000.
+        }
+        advanced {
+            customAttributes: inputmode="tel" autocomplete="tel"
+        }
+    )
+
+    pageItem P135_NOTIFICAR_WHATSAPP (
+        type: switch
+        label {
+            label: Avisos pelo WhatsApp
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @avisos
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        help {
+            inlineHelpText: Precisa do celular.
+        }
+    )
+
+    button salvar (
+        buttonName: SALVAR
+        label: Salvar
+        layout {
+            sequence: 10
+            region: @avisos
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    process carregar (
+        name: Carregar preferências
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- A própria linha de USUARIO (qualquer perfil).
+                for u in (select email, celular, notificar_email, notificar_whatsapp
+                            from usuario
+                           where usuario_id = pkg_ecloud_ctx.usuario_id)
+                loop
+                    :P135_EMAIL              := u.email;
+                    :P135_CELULAR            := u.celular;
+                    :P135_NOTIFICAR_EMAIL    := u.notificar_email;
+                    :P135_NOTIFICAR_WHATSAPP := u.notificar_whatsapp;
+                end loop;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 9088485831
+        }
+    )
+
+    process salvar (
+        name: Salvar preferências
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_ecloud_portal.minhas_notificacoes(
+                    p_celular            => :P135_CELULAR,
+                    p_notificar_email    => nvl(:P135_NOTIFICAR_EMAIL, 'N'),
+                    p_notificar_whatsapp => nvl(:P135_NOTIFICAR_WHATSAPP, 'N'));
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 4293734222
+        }
+        successMessage {
+            successMessage: Preferências salvas.
+        }
+        serverSideCondition {
+            whenButtonPressed: @salvar
+        }
+    )
+
+    branch voltar (
+        name: Voltar para a página
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 135
+            }
+        }
+    )
+
+)

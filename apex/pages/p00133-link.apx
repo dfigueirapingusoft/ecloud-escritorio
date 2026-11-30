@@ -1,0 +1,142 @@
+page 133 (
+    name: Abrir link do protocolo
+    alias: LINK
+    title: Ecloud - Protocolo
+    pageGroup: @protocolo
+    appearance {
+        pageTemplate: @/login
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authentication: public
+        pageAccessProtection: unrestricted
+    }
+
+    region link (
+        name: Protocolo
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/login
+            templateOptions: [
+                #DEFAULT#
+                t-Login-region--headerHidden js-removeLandmark
+            ]
+        }
+    )
+
+    region marca (
+        name: Marca
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <div class="ec-auth-brand">
+                    <span class="ec-logo ec-logo--auth" role="img" aria-label="Ecloud - Escritório Cloud"></span>
+                    <h1 class="ec-auth-heading">Link do protocolo</h1>
+                    <p class="ec-auth-subtitle">&P133_ERRO.</p>
+                </div>
+                ```
+        }
+        layout {
+            sequence: 5
+            parentRegion: @link
+            slot: regionBody
+        }
+    )
+
+    pageItem P133_TOKEN (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @link
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: unrestricted
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P133_ERRO (
+        type: hidden
+        layout {
+            sequence: 20
+            region: @link
+            slot: regionBody
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button entrar (
+        buttonName: ENTRAR
+        label: Entrar no portal
+        layout {
+            sequence: 10
+            region: @link
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: [
+                #DEFAULT#
+                t-Button--stretch
+            ]
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: LOGIN
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    process usar-link (
+        name: Trocar o token pela sessão
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- O token só existe na mensagem (o banco guarda o SHA-256). PKG_ECLOUD_CTX.usar_link
+                -- liga o link a esta sessão do APEX; a 134 lê o protocolo dessa ligação, então o
+                -- token sai da URL. Link inválido ou IP com muitas falhas: a página mostra o motivo.
+                declare
+                    l_protocolo number;
+                begin
+                    begin
+                        l_protocolo := pkg_ecloud_ctx.usar_link(:P133_TOKEN, owa_util.get_cgi_env('REMOTE_ADDR'));
+                    exception
+                        when others then
+                            if sqlcode in (-20196, -20197) then
+                                :P133_ERRO := regexp_replace(sqlerrm, '^ORA-[0-9]+: ');
+                                return;
+                            end if;
+                            raise;
+                    end;
+                    commit;   -- grava o uso e a ligação antes de sair da página
+                    apex_util.redirect_url(apex_page.get_url(p_page => 134));
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 5384034112
+        }
+    )
+
+)

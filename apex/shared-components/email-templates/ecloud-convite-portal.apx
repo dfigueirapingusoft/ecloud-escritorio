@@ -1,0 +1,32 @@
+emailTemplate ECLOUD_CONVITE_PORTAL (
+    name: Ecloud - Convite do portal do cliente
+    comments {
+        comments: Static ID ECLOUD_CONVITE_PORTAL, usado por PKG_ECLOUD_PORTAL (APEX_MAIL). Campos NOME, ESCRITORIO, CLIENTE, USUARIO, VALIDADE e URL.
+    }
+    emailSubject: #ESCRITORIO# convidou você para o portal de protocolos
+    htmlFormat {
+        body:
+            ```html
+            <p>Olá, #NOME#.</p>
+            <p><strong>#ESCRITORIO#</strong> abriu para <strong>#CLIENTE#</strong> o portal de protocolos do Ecloud: lá você abre pedidos, manda e recebe arquivos e acompanha cada atendimento.</p>
+            <p>O seu usuário é <strong>#USUARIO#</strong>. Crie a sua senha pelo link abaixo:</p>
+            <p><a href="#URL#">Criar minha senha</a></p>
+            <p>O link vale por #VALIDADE# dias e só pode ser usado uma vez. Depois disso, peça um novo em "Esqueci a senha", na tela de entrada.</p>
+            ```
+        footer:
+            ```html
+            <p style="color:#6b7280;font-size:12px">Ecloud - Escritório Cloud. Este e-mail foi enviado automaticamente; não responda.</p>
+            ```
+    }
+    plainTextFormat {
+        content:
+            ```
+            Olá, #NOME#.
+
+            #ESCRITORIO# abriu para #CLIENTE# o portal de protocolos do Ecloud.
+            Usuário: #USUARIO#
+            Crie a sua senha: #URL#
+            O link vale por #VALIDADE# dias.
+            ```
+    }
+)

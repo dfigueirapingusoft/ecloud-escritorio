@@ -1,0 +1,267 @@
+page 131 (
+    name: Abrir protocolo
+    alias: ABRIR-MEU-PROTOCOLO
+    title: Abrir protocolo
+    pageGroup: @protocolo
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        warnOnUnsavedChanges: true
+    }
+    security {
+        authorizationScheme: @cliente-portal
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region protocolo (
+        name: Novo protocolo
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P131_PROTOCOLO_ID (
+        type: hidden
+        layout {
+            sequence: 5
+            region: @protocolo
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P131_ASSUNTO_ID (
+        type: selectList
+        label {
+            label: Assunto
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @protocolo
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @protocolo-assuntos
+            displayNullValue: true
+            nullDisplayValue: - Outro assunto -
+        }
+    )
+
+    pageItem P131_TITULO (
+        type: textField
+        label {
+            label: Título
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @protocolo
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+            maxLength: 150
+        }
+    )
+
+    pageItem P131_DESCRICAO (
+        type: textarea
+        label {
+            label: O que você precisa
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @protocolo
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+            maxLength: 4000
+        }
+    )
+
+    pageItem P131_ARQUIVOS (
+        type: fileUpload
+        label {
+            label: Arquivos (até 10 por vez, 25 MB cada)
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @protocolo
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        help {
+            inlineHelpText: PDF, XML, imagens, planilhas, documentos do Word, CSV, TXT, OFX ou ZIP.
+        }
+        display {
+            displayAs: inlineDropzone
+            dropzoneTitle: Arraste os arquivos aqui
+            dropzoneDesc: ou clique para escolher
+        }
+        storage {
+            type: appTempFiles
+            purgeFileAt: endOfRequest
+            fileTypes: .pdf,.xml,.jpg,.jpeg,.png,.xlsx,.xls,.docx,.doc,.csv,.txt,.ofx,.zip
+            maxFileSize: 25600
+            allowMultipleFiles: true
+        }
+    )
+
+    button cancelar (
+        buttonName: CANCELAR
+        label: Cancelar
+        layout {
+            sequence: 10
+            region: @protocolo
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 130
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    button abrir (
+        buttonName: ABRIR
+        label: Abrir protocolo
+        layout {
+            sequence: 20
+            region: @protocolo
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    process abrir (
+        name: Abrir protocolo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- O cliente vem do contexto do portal; a prioridade fica NORMAL (o escritório ajusta).
+                :P131_PROTOCOLO_ID := pkg_ecloud_protocolo.abrir(
+                    p_cliente_id     => null,
+                    p_assunto_id     => :P131_ASSUNTO_ID,
+                    p_titulo         => :P131_TITULO,
+                    p_descricao      => :P131_DESCRICAO,
+                    p_arquivos       => :P131_ARQUIVOS);
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 5311687644
+        }
+        successMessage {
+            successMessage: Protocolo aberto. O escritório vai receber o aviso.
+        }
+        serverSideCondition {
+            whenButtonPressed: @abrir
+        }
+    )
+
+    branch protocolo (
+        name: Ir para o protocolo
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 132
+                items: {
+                    P132_PROTOCOLO_ID: &P131_PROTOCOLO_ID.
+                }
+                clearCache: 132
+            }
+        }
+        serverSideCondition {
+            whenButtonPressed: @abrir
+        }
+    )
+
+)

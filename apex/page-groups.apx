@@ -25,3 +25,7 @@ pageGroup rural (
 pageGroup nfsen (
     name: NFS-e Nacional
 )
+
+pageGroup protocolo (
+    name: Protocolo
+)

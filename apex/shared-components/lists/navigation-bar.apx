@@ -37,6 +37,9 @@ list navigation-bar (
         serverSideCondition {
             type: userIsAuthenticated
         }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
     )
 
     entry minha-assinatura (
@@ -56,6 +59,9 @@ list navigation-bar (
         serverSideCondition {
             type: userIsAuthenticated
         }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
     )
 
     entry trocar-senha (
@@ -70,6 +76,25 @@ list navigation-bar (
         link {
             target: {
                 page: 113
+            }
+        }
+        serverSideCondition {
+            type: userIsAuthenticated
+        }
+    )
+
+    entry minhas-notificacoes (
+        label: Minhas notificações
+        icon {
+            imageIconCssClasses: fa-bell-o
+        }
+        layout {
+            sequence: 18
+            parentEntry: @app-user
+        }
+        link {
+            target: {
+                page: 135
             }
         }
         serverSideCondition {

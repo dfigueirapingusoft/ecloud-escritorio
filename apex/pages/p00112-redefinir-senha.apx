@@ -12,6 +12,7 @@ page 112 (
     }
     security {
         authentication: public
+        pageAccessProtection: unrestricted
     }
 
     region senha (
