@@ -2122,8 +2122,9 @@ as
                                                    p_items   => l_item,
                                                    p_values  => to_char(a.arquivo_id))
                              else '#arquivo-' || a.arquivo_id end;
+                    -- HTML (e não HTML_ATTRIBUTE, que troca até '#', '/' e '?' por entidades)
                     l_arqs := l_arqs || '<li><span class="fa fa-paperclip" aria-hidden="true"></span> <a href="'
-                           || apex_escape.html_attribute(l_url) || '" target="_blank" rel="noopener">'
+                           || apex_escape.html(l_url) || '" target="_blank" rel="noopener">'
                            || esc(a.nome_original) || '</a> <span class="ec-timeline__size">('
                            || tamanho(a.bytes) || ')</span></li>';
                 else
