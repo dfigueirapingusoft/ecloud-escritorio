@@ -111,10 +111,26 @@ quem não está ATIVA.
 
 | Fase | Entrega | Situação |
 |---|---|---|
-| 1 | Contrato, `01h_tabelas_cnpj.sql` (colunas de CLIENTE, cache, listas do log), configuração em `05_dados_iniciais.sql`, constantes em `PKG_RTC_CONFIG`/`PKG_RTC_HTTP`, spec `03h_pacotes_spec_cnpj.sql`, validador de contratos | feita, aguardando aprovação |
-| 2 | Body `06h_pacotes_body_cnpj.sql`; `PKG_RTC_HTTP` sem credencial no serviço BRASILAPI e com `p_timeout_seg`; `url_base`/`credencial_static_id`; expurgo do cache na rotina diária; testes `fase2_cnpj.sql` (offline, com o exemplo do contrato) e `fase2_cnpj_integracao.sql` (BrasilAPI real); resposta real em `exemplos-respostas.txt` | a fazer |
+| 1 | Contrato, `01h_tabelas_cnpj.sql` (colunas de CLIENTE, cache, listas do log), configuração em `05_dados_iniciais.sql`, constantes em `PKG_RTC_CONFIG`/`PKG_RTC_HTTP`, spec `03h_pacotes_spec_cnpj.sql`, validador de contratos | feita (PR #40) |
+| 2 | Body `06h_pacotes_body_cnpj.sql`; `PKG_RTC_HTTP` sem credencial no serviço BRASILAPI e com `p_timeout_seg`; `url_base`/`credencial_static_id`; expurgo do cache na rotina diária; testes `fase2_cnpj.sql` (offline, com o exemplo do contrato) e `fase2_cnpj_integracao.sql` (BrasilAPI real); resposta real em `exemplos-respostas.txt` | feita, aguardando aprovação (a resposta real entra quando o teste de integração rodar no banco) |
 | 3 | Página 21 (botão, Ajax Callback, `cnpj.js`, avisos, processo ao salvar) e coluna na página 20, em APEXlang validado | a fazer |
 | 4 | Deploy (ACL de `brasilapi.com.br` só no on-premises) | a fazer |
+
+## Erros (`PKG_ECLOUD_CNPJ`)
+
+| Código | Quando | Na página |
+|---|---|---|
+| -20200 | CNPJ inválido (tamanho, caracteres, dígitos) ou recusado pela BrasilAPI (400) | mensagem no campo CNPJ |
+| -20201 | não encontrado (404, guardado no cache por 24 h) | aviso; a pessoa digita à mão |
+| -20202 | BrasilAPI fora (503, 429, 5xx, rede, tempo limite) e nada no cache | aviso; a pessoa digita à mão |
+| -20203 | resposta fora do contrato (JSON inválido ou sem `razao_social`); não vai para o cache | igual ao -20202 |
+| -20204 | portal do cliente, link mágico ou sessão sem escritório | não aparece (o botão é só da equipe) |
+
+Com a BrasilAPI fora, se houver uma resposta 200 vencida no cache, ela é
+usada (com o aviso da data da consulta) em vez do erro.
+
+O expurgo do cache roda junto com o do log (`PKG_RTC_LOG.expurgar`, job
+`RTC_JOB_EXPURGAR_LOG`), sem job novo.
 
 ## Pendências
 

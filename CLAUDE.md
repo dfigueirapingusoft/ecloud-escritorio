@@ -51,7 +51,7 @@ db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+
            04_views.sql, 05_dados_iniciais.sql,
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
            06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql,
-           06g_pacotes_body_protocolo.sql), 07_primeiro_admin.sql,
+           06g_pacotes_body_protocolo.sql, 06h_pacotes_body_cnpj.sql), 07_primeiro_admin.sql,
            08_ords_aviso_stone.sql (webhooks Stone e Focus),
            instalar.sql, manutencao_limpar_schema_errado.sql (objetos instalados no schema errado), testes/
 apex/      fonte APEXlang 26.2 (fase 3): application.apx, shared-components/ (static-files/app.css com a
@@ -87,6 +87,8 @@ sql ECLOUD@base @testes/fase2_nfsen.sql        # NFS-e Nacional/Focus sem HTTP (
 sql ECLOUD@base @testes/fase2_nfsen_integracao.sql <CNPJ_PRESTADOR> <IBGE> <COD_TRIB> <CNPJ_TOMADOR> S  # homologação real da Focus
 sql ECLOUD@base @testes/fase2_protocolo.sql    # protocolo sem HTTP (Worker e envios simulados; grava e apaga)
 sql ECLOUD@base @testes/fase2_protocolo_integracao.sql 51999990000  # Worker real + WhatsApp real ("-" pula)
+sql ECLOUD@base @testes/fase2_cnpj.sql        # consulta de CNPJ sem HTTP (exemplo do contrato; grava e apaga)
+sql ECLOUD@base @testes/fase2_cnpj_integracao.sql 19131243000197  # BrasilAPI real
 node cloudflare/midia/worker.test.mjs          # Worker de mídia com R2 simulado
 sql ECLOUD@base @testes/fase2_integracao.sql   # HTTP real; precisa de APEX + credencial + RTC_CONFIG
 python3 tools/validar_contratos.py

@@ -206,6 +206,7 @@ as
                                when 'ZAPI'    then c_zapi_base_url
                                when 'FOCUS_HOM'  then c_focus_hom_base_url
                                when 'FOCUS_PROD' then c_focus_prod_base_url
+                               when 'BRASILAPI'  then c_brasilapi_base_url
                                else 'SERVICO_INVALIDO_' || p_servico
                            end), '/');
     end url_base;
@@ -225,6 +226,9 @@ as
             return valor(c_zapi_credencial);
         elsif upper(p_servico) in ('FOCUS_HOM', 'FOCUS_PROD') then
             return valor(c_focus_credencial);
+        elsif upper(p_servico) = 'BRASILAPI' then
+            -- serviço público, sem chave: a chamada vai sem Web Credential
+            return null;
         end if;
         return credencial_static_id;
     end credencial_static_id;
@@ -385,6 +389,7 @@ as
     procedure expurgar(p_dias in number default null) is
         l_dias   number := coalesce(p_dias, pkg_rtc_config.valor_numero(pkg_rtc_config.c_log_retencao_dias, false), 180);
         l_limite timestamp with time zone := systimestamp - numtodsinterval(l_dias, 'DAY');
+        l_cache  number;
     begin
         -- desfaz as referências antes de apagar (as simulações e DANFSe ficam)
         update simulacao set chamada_id = null
@@ -395,6 +400,8 @@ as
          where chamada_id in (select chamada_id from rtc_chamada_log where inicio_em < l_limite);
         delete from rtc_chamada_log where inicio_em < l_limite;
         commit;
+        -- cache da consulta de CNPJ (o FK para o log é ON DELETE SET NULL)
+        l_cache := pkg_ecloud_cnpj.expurgar_cache;
     end expurgar;
 end pkg_rtc_log;
 /
@@ -514,7 +521,8 @@ as
         p_idempotencia     in varchar2 default null,
         p_credencial       in varchar2 default null,
         p_mascarar         in varchar2 default null,
-        p_url              in varchar2 default null) return t_resposta
+        p_url              in varchar2 default null,
+        p_timeout_seg      in number   default null) return t_resposta
     is
         l_url    varchar2(4000) := coalesce(p_url, montar_url(p_servico, p_caminho, p_query));
         l_resp   t_resposta;
@@ -545,7 +553,7 @@ as
                 p_url                  => l_url,
                 p_http_method          => p_metodo,
                 p_body                 => p_corpo,
-                p_transfer_timeout     => timeout_seg,
+                p_transfer_timeout     => coalesce(p_timeout_seg, timeout_seg),
                 p_credential_static_id => coalesce(p_credencial, pkg_rtc_config.credencial_static_id(p_servico)));
             preencher_resposta(l_resp, l_inicio);
             pkg_rtc_log.finalizar(l_resp.chamada_id, l_resp.http_status, l_resp.content_type,
@@ -569,10 +577,9 @@ as
         p_sem_escritorio   in boolean  default false,
         p_timeout_seg      in number   default null) return t_resposta is
     begin
-        -- p_timeout_seg: só a assinatura nesta fase (consulta de CNPJ, fase 2
-        -- em docs/11-consulta-cnpj.md); por enquanto vale HTTP_TIMEOUT_SEG.
         return executar_json(p_servico, 'GET', p_caminho, p_query, null, p_operacao,
-                             p_referencia_tipo, p_referencia_id, p_sem_escritorio);
+                             p_referencia_tipo, p_referencia_id, p_sem_escritorio,
+                             p_timeout_seg => p_timeout_seg);
     end get_json;
 
     function post_json(
@@ -2236,3 +2243,6 @@ end pkg_rtc_danfse;
 
 -- Protocolo escritório x cliente (portal, link mágico, arquivos no R2, avisos)
 @@06g_pacotes_body_protocolo.sql
+
+-- Consulta automática de CNPJ no cadastro de clientes (BrasilAPI)
+@@06h_pacotes_body_cnpj.sql
