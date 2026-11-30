@@ -21,6 +21,10 @@
 set serveroutput on size unlimited
 set define off
 
+-- No Autonomous Database o DML paralelo vem ligado: o DELETE da limpeza em
+-- tabela já alterada na transação dá ORA-12839. Os testes rodam sem ele.
+alter session disable parallel dml;
+
 declare
     c_cnpj_a   constant varchar2(14) := 'PROTOCOLOA0191';
     c_cnpj_b   constant varchar2(14) := 'PROTOCOLOB0192';
@@ -143,6 +147,8 @@ declare
     -- Apaga tudo o que o teste criou (dados com COMMIT).
     procedure limpar is
     begin
+        commit;   -- ALTER SESSION exige não ter transação aberta
+        execute immediate 'alter session disable parallel dml';
         pkg_ecloud_ctx.definir_contexto_sistema;
         for e in (select escritorio_id from escritorio where cnpj in (c_cnpj_a, c_cnpj_b)) loop
             delete from protocolo_notificacao where escritorio_id = e.escritorio_id;

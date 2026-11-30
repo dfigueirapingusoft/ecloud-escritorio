@@ -1537,6 +1537,7 @@ as
 
     function autor_nome_atual return varchar2 is
         l_ctx  pkg_ecloud_ctx.t_contexto := pkg_ecloud_ctx.guardar;
+        l_link number := pkg_ecloud_ctx.link_id;   -- lido antes: o contexto de sistema não tem LINK_ID
         l_nome varchar2(150);
     begin
         if por_link then
@@ -1546,7 +1547,7 @@ as
               from protocolo_link l
               join protocolo p on p.protocolo_id = l.protocolo_id
               join cliente c   on c.cliente_id   = p.cliente_id
-             where l.link_id = pkg_ecloud_ctx.link_id;
+             where l.link_id = l_link;
             pkg_ecloud_ctx.restaurar(l_ctx);
         elsif pkg_ecloud_ctx.usuario_id is not null then
             select nome into l_nome from usuario where usuario_id = pkg_ecloud_ctx.usuario_id;
