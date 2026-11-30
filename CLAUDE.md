@@ -44,10 +44,10 @@ português do Brasil.
 ```
 db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+ 01b_tabelas_rural.sql,
            01c_tabelas_vitrine.sql, 01d_tabelas_assinatura.sql, 01e_tabelas_verificacao.sql, 01f_tabelas_nfsen.sql,
-           01g_tabelas_protocolo.sql), 02_vpd.sql,
+           01g_tabelas_protocolo.sql, 01h_tabelas_cnpj.sql), 02_vpd.sql,
            03_pacotes_spec.sql (+ 03b_pacotes_spec_rural.sql, 03c_pacotes_spec_vitrine.sql,
            03d_pacotes_spec_assinatura.sql, 03e_pacotes_spec_verificacao.sql, 03f_pacotes_spec_nfsen.sql,
-           03g_pacotes_spec_protocolo.sql),
+           03g_pacotes_spec_protocolo.sql, 03h_pacotes_spec_cnpj.sql),
            04_views.sql, 05_dados_iniciais.sql,
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
            06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql,
@@ -62,9 +62,11 @@ docs/      01-arquitetura.md, 02-app-apex.md, 03-deploy.md, 04-escopo-agro.md (r
            08-verificacao-cadastro.md (código do cadastro por e-mail ou WhatsApp/Z-API),
            09-nfse-nacional-focus.md (emissão de NFS-e Nacional pela Focus NFe),
            10-protocolo.md (protocolo escritório x cliente: portal, link mágico, arquivos no R2, avisos),
+           11-consulta-cnpj.md (consulta automática de CNPJ na página 21 pela BrasilAPI),
            contratos/ (OpenAPI, exemplos, lcdpr-leiaute-1.3.md, openapi-midia.json do Worker de mídia,
            openapi-stone.json = recorte da Pagar.me v5, openapi-zapi.json = recorte do send-text da Z-API,
-           openapi-focus-nfsen.json = recorte dos 5 métodos da NFS-e Nacional da Focus NFe)
+           openapi-focus-nfsen.json = recorte dos 5 métodos da NFS-e Nacional da Focus NFe,
+           openapi-brasilapi-cnpj.json = consulta de CNPJ da BrasilAPI)
 cloudflare/midia/  Worker de mídia (imagens dos anúncios no R2), com README de publicação
 tools/     validar_contratos.py, verificar_sql_apex.py, verificar_convencoes_apex.py
 ```
@@ -164,5 +166,9 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   (`pkg_ecloud_protocolo.linha_do_tempo_html`); botões pela função `pode()`.
   Pacotes que trocam para o contexto de sistema (HTTP, fila) voltam com `pkg_ecloud_ctx.guardar`/
   `restaurar` (refaz também o contexto LINK); simulação de testes só com `p_escritorio_id` na fila.
+* Consulta de CNPJ: BrasilAPI (decisão do Daniel em 30/11/2026), pública e sem chave (serviço `BRASILAPI`
+  sem Web Credential). Município é `codigo_municipio_ibge` (não `codigo_municipio`, que é o da Receita); base
+  mensal, sem IE e sem tempo real. Cache `CNPJ_CONSULTA` comum aos escritórios, sem VPD de propósito; regime/CRT
+  só sugeridos (MEI -> SIMPLES/4, Simples -> SIMPLES/1, não optante -> REGULAR/3).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).

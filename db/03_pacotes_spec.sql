@@ -127,13 +127,19 @@ as
     c_protocolo_link_dias       constant varchar2(60) := 'PROTOCOLO_LINK_DIAS';
     c_protocolo_reabertura_dias constant varchar2(60) := 'PROTOCOLO_REABERTURA_DIAS';
     c_protocolo_app_url         constant varchar2(60) := 'PROTOCOLO_APP_URL';
+    -- Consulta de CNPJ pela BrasilAPI (01h_tabelas_cnpj.sql, docs/11-consulta-cnpj.md).
+    -- Serviço público sem chave: credencial_static_id('BRASILAPI') devolve nulo.
+    c_brasilapi_base_url        constant varchar2(60) := 'BRASILAPI_BASE_URL';
+    c_cnpj_cache_dias           constant varchar2(60) := 'CNPJ_CACHE_DIAS';
+    c_cnpj_cache_404_horas      constant varchar2(60) := 'CNPJ_CACHE_404_HORAS';
+    c_cnpj_timeout_seg          constant varchar2(60) := 'CNPJ_TIMEOUT_SEG';
 
     -- Valor da chave; ORA-20010 se a chave não existir e p_obrigatorio = true.
     function valor(p_chave in varchar2, p_obrigatorio in boolean default true) return varchar2;
     function valor_numero(p_chave in varchar2, p_obrigatorio in boolean default true) return number;
 
     -- URL base do serviço ('REGIME' | 'SIMPLES' | 'DANFSE' | 'MIDIA' | 'STONE' | 'ZAPI'
-    -- | 'FOCUS_HOM' | 'FOCUS_PROD'), sem barra final.
+    -- | 'FOCUS_HOM' | 'FOCUS_PROD' | 'BRASILAPI'), sem barra final.
     function url_base(p_servico in varchar2) return varchar2;
 
     -- Static ID da Web Credential do APEX (padrão RTC_API_KEY).
@@ -146,7 +152,8 @@ as
     -- (RTC_CONFIG ZAPI_CREDENCIAL_STATIC_ID, HTTP Header Client-Token);
     -- FOCUS_HOM/FOCUS_PROD -> FOCUS_MASTER_TOKEN (RTC_CONFIG
     -- FOCUS_CREDENCIAL_STATIC_ID, HTTP Header Authorization = "Basic " +
-    -- base64 de "<Token Master>:"); os demais -> RTC_API_KEY.
+    -- base64 de "<Token Master>:"); BRASILAPI -> nulo (serviço público, sem
+    -- chave: a chamada vai sem p_credential_static_id); os demais -> RTC_API_KEY.
     function credencial_static_id(p_servico in varchar2) return varchar2;
 
     -- Grava (MERGE) uma chave. Exige ADMIN_PLATAFORMA ou contexto de sistema
@@ -220,6 +227,8 @@ as
     -- Focus NFe: um serviço por ambiente (URL base e log separados)
     c_servico_focus_hom  constant varchar2(10) := 'FOCUS_HOM';
     c_servico_focus_prod constant varchar2(10) := 'FOCUS_PROD';
+    -- BrasilAPI (consulta de CNPJ do cadastro de clientes; pública, sem chave)
+    c_servico_brasilapi  constant varchar2(10) := 'BRASILAPI';
 
     -- Caminhos validados contra os OpenAPI (relativos à URL base do serviço)
     -- openapi-regime-regular.json
@@ -255,6 +264,9 @@ as
     c_path_focus_empresas     constant varchar2(100) := '/empresas';
     c_focus_sufixo_email      constant varchar2(100) := '/email';      -- sufixo depois de /nfsen/{referencia}
     c_focus_sufixo_hook       constant varchar2(100) := '/hook';       -- sufixo depois de /nfsen/{referencia}
+    -- openapi-brasilapi-cnpj.json (BrasilAPI; o CNPJ sem máscara vai depois da barra:
+    -- GET /cnpj/v1/{cnpj})
+    c_path_brasilapi_cnpj     constant varchar2(100) := '/cnpj/v1';
 
     -- Headers de resposta das calculadoras Java
     c_hdr_versao_app          constant varchar2(40) := 'X-CALC-APP-VERSION';
@@ -294,6 +306,8 @@ as
 
     -- GET que devolve JSON. p_query sem '?' (ex.: 'codigo=REG-011&data=2027-01-01');
     -- os valores devem vir já codificados com UTL_URL.ESCAPE.
+    -- p_timeout_seg: espera máxima desta chamada; nulo = RTC_CONFIG.HTTP_TIMEOUT_SEG
+    -- (a consulta de CNPJ usa CNPJ_TIMEOUT_SEG, porque a pessoa espera na tela).
     function get_json(
         p_servico          in varchar2,
         p_caminho          in varchar2,
@@ -301,7 +315,8 @@ as
         p_operacao         in varchar2,
         p_referencia_tipo  in varchar2 default null,
         p_referencia_id    in number   default null,
-        p_sem_escritorio   in boolean  default false) return t_resposta;
+        p_sem_escritorio   in boolean  default false,
+        p_timeout_seg      in number   default null) return t_resposta;
 
     -- POST application/json que devolve JSON (cálculos).
     function post_json(
@@ -615,3 +630,6 @@ end pkg_rtc_danfse;
 
 -- Protocolo: atendimento escritório x cliente (portal e link mágico)
 @@03g_pacotes_spec_protocolo.sql
+
+-- Consulta automática de CNPJ no cadastro de clientes (BrasilAPI)
+@@03h_pacotes_spec_cnpj.sql

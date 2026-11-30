@@ -566,8 +566,11 @@ as
         p_operacao         in varchar2,
         p_referencia_tipo  in varchar2 default null,
         p_referencia_id    in number   default null,
-        p_sem_escritorio   in boolean  default false) return t_resposta is
+        p_sem_escritorio   in boolean  default false,
+        p_timeout_seg      in number   default null) return t_resposta is
     begin
+        -- p_timeout_seg: só a assinatura nesta fase (consulta de CNPJ, fase 2
+        -- em docs/11-consulta-cnpj.md); por enquanto vale HTTP_TIMEOUT_SEG.
         return executar_json(p_servico, 'GET', p_caminho, p_query, null, p_operacao,
                              p_referencia_tipo, p_referencia_id, p_sem_escritorio);
     end get_json;
