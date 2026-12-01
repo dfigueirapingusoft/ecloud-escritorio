@@ -1,0 +1,677 @@
+page 141 (
+    name: Conta de cobrança
+    alias: CONTA-COBRANCA
+    title: Conta de cobrança
+    pageGroup: @honorarios
+    appearance {
+        pageMode: modalDialog
+        dialogTemplate: @/modal-dialog
+        templateOptions: #DEFAULT#
+    }
+    dialog {
+        chained: false
+        resizable: false
+        width: 760
+    }
+    security {
+        authorizationScheme: @administrador
+    }
+
+    region buttons (
+        name: Botões
+        type: staticContent
+        layout {
+            sequence: 90
+            slot: dialogFooter
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region conta (
+        name: Conta
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P141_CONTA_ID (
+        type: hidden
+        layout {
+            sequence: 1
+            region: @conta
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P141_PROVEDOR_ATUAL (
+        type: hidden
+        layout {
+            sequence: 2
+            region: @conta
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P141_AMBIENTE_ATUAL (
+        type: hidden
+        layout {
+            sequence: 3
+            region: @conta
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P141_PROVEDOR (
+        type: selectList
+        label {
+            label: Provedor
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @conta
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC:Asaas;ASAAS,Stone (Pagar.me);STONE
+            displayNullValue: true
+            nullDisplayValue: - Escolha -
+        }
+        sessionState {
+            storage: request
+        }
+        serverSideCondition {
+            type: itemIsNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    pageItem P141_AMBIENTE (
+        type: selectList
+        label {
+            label: Ambiente
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @conta
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: staticValues
+            staticValues: STATIC:Produção;PRODUCAO,Sandbox (testes);SANDBOX
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: PRODUCAO
+        }
+        sessionState {
+            storage: request
+        }
+        serverSideCondition {
+            type: itemIsNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    pageItem P141_RESUMO (
+        type: displayOnly
+        label {
+            label: Conta
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @conta
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    pageItem P141_CHAVE (
+        type: password
+        label {
+            label: Chave da API
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @conta
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 500
+        }
+        help {
+            inlineHelpText: Stone: chave secreta sk_ (sk_test_ no sandbox). Asaas: chave $aact_prod_ ($aact_hmlg_ no sandbox). A chave vai direto para o cofre de credenciais do APEX e não fica gravada em tabela; aqui só aparecem os 4 últimos caracteres. Numa conta já cadastrada, deixe vazio para manter a chave atual.
+        }
+        advanced {
+            customAttributes: autocomplete="new-password"
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P141_APELIDO (
+        type: textField
+        label {
+            label: Apelido
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @conta
+            slot: regionBody
+            columnSpan: 8
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 60
+        }
+    )
+
+    pageItem P141_PADRAO (
+        type: switch
+        label {
+            label: Conta padrão
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @conta
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: N
+        }
+        help {
+            inlineHelpText: Usada na cobrança avulsa quando ninguém escolhe a conta.
+        }
+    )
+
+    region situacao (
+        name: Situação da conta
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                -- Chave mascarada, teste de conexão e aviso de pagamento (webhook).
+                declare
+                    l_html clob;
+                    l_url  varchar2(1000);
+                    function e(p in varchar2) return varchar2 is begin return apex_escape.html(p); end;
+                begin
+                    for k in (select provedor, situacao, chave_final, aviso_situacao, aviso_mensagem,
+                                     ultimo_teste_ok, ultimo_teste_msg,
+                                     to_char(cast(ultimo_teste_em as date), 'DD/MM/YYYY HH24:MI') as teste_em
+                                from honorario_conta
+                               where conta_id = :P141_CONTA_ID)
+                    loop
+                        l_url := pkg_honorario.url_aviso(:P141_CONTA_ID);
+                        l_html := '<ul class="ecl-honorario-conta-situacao">'
+                            || '<li>Situação: <strong>' || e(case k.situacao when 'ATIVA' then 'Ativa' when 'ERRO' then 'Com erro' else 'Inativa' end) || '</strong></li>'
+                            || '<li>Chave: ' || case when k.chave_final is not null then '•••• ' || e(k.chave_final) else 'não cadastrada' end || '</li>'
+                            || '<li>Último teste: ' || case when k.teste_em is null then 'ainda não testada'
+                                                       else e(k.teste_em) || ' · ' || e(case when k.ultimo_teste_ok = 'S' then 'conexão conferida' else k.ultimo_teste_msg end) end || '</li>'
+                            || '<li>Aviso de pagamento: ' || e(case k.aviso_situacao when 'ATIVO' then 'ligado (criado pelo Ecloud no Asaas)'
+                                                                when 'MANUAL' then 'cadastre a URL abaixo no painel da Stone'
+                                                                when 'ERRO' then 'com erro'
+                                                                else 'pendente' end)
+                            || case when k.aviso_mensagem is not null then ' (' || e(k.aviso_mensagem) || ')' end || '</li>'
+                            || case when l_url is not null then '<li>URL do aviso: <code>' || e(l_url) || '</code></li>'
+                                    else '<li>URL do aviso: falta configurar HONORARIO_AVISO_BASE_URL na Configuração. Sem ela, o Ecloud confere as cobranças em aberto de tempos em tempos.</li>' end
+                            || '</ul>';
+                    end loop;
+                    return l_html;
+                end;
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    button cancel (
+        buttonName: CANCEL
+        label: Cancelar
+        layout {
+            sequence: 10
+            region: @buttons
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+        serverSideCondition {
+            type: itemIsNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    button fechar (
+        buttonName: FECHAR
+        label: Fechar
+        layout {
+            sequence: 15
+            region: @buttons
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    button apagar-chave (
+        buttonName: APAGAR_CHAVE
+        label: Apagar a chave
+        layout {
+            sequence: 20
+            region: @buttons
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Apagar a chave desta conta do cofre de credenciais? Para usar a conta de novo, será preciso informar a chave.
+            style: danger
+        }
+        serverSideCondition {
+            type: rowsReturned
+            sqlQuery:
+                ```sql
+                select 1 from honorario_conta where conta_id = :P141_CONTA_ID and situacao = 'INATIVA' and credencial is not null
+                ```
+        }
+    )
+
+    button inativar (
+        buttonName: INATIVAR
+        label: Inativar
+        layout {
+            sequence: 30
+            region: @buttons
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Inativar esta conta? Os contratos que a usam param de emitir até você trocar a conta ou reativá-la salvando a chave de novo.
+            style: danger
+        }
+        serverSideCondition {
+            type: rowsReturned
+            sqlQuery:
+                ```sql
+                select 1 from honorario_conta where conta_id = :P141_CONTA_ID and situacao <> 'INATIVA'
+                ```
+        }
+    )
+
+    button testar (
+        buttonName: TESTAR
+        label: Testar conexão
+        layout {
+            sequence: 40
+            region: @buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: rowsReturned
+            sqlQuery:
+                ```sql
+                select 1 from honorario_conta where conta_id = :P141_CONTA_ID and credencial is not null
+                ```
+        }
+    )
+
+    button salvar (
+        buttonName: SALVAR
+        label: Salvar
+        layout {
+            sequence: 50
+            region: @buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    dynamicAction cancel-dialog (
+        name: Cancelar diálogo
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @cancel
+        }
+        action native-dialog-cancel (
+            action: cancelDialog
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    process carregar (
+        name: Carregar a conta
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Provedor e ambiente não mudam depois de cadastrados (trocar = outra conta).
+                for k in (select provedor, ambiente, apelido, padrao
+                            from honorario_conta
+                           where conta_id = :P141_CONTA_ID)
+                loop
+                    :P141_PROVEDOR_ATUAL := k.provedor;
+                    :P141_AMBIENTE_ATUAL := k.ambiente;
+                    :P141_RESUMO  := case k.provedor when 'STONE' then 'Stone (Pagar.me)' when 'ASAAS' then 'Asaas' else k.provedor end
+                                     || ' · ' || case k.ambiente when 'SANDBOX' then 'sandbox (testes)' else 'produção' end;
+                    :P141_APELIDO := k.apelido;
+                    :P141_PADRAO  := k.padrao;
+                end loop;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 6937934745
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P141_CONTA_ID
+        }
+    )
+
+    process salvar (
+        name: Salvar a conta
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Grava a chave na Web Credential HON_<conta>; no Asaas também cria o webhook.
+                declare
+                    l_id number;
+                begin
+                    l_id := pkg_honorario.salvar_conta(
+                                p_provedor => coalesce(:P141_PROVEDOR_ATUAL, :P141_PROVEDOR),
+                                p_ambiente => coalesce(:P141_AMBIENTE_ATUAL, :P141_AMBIENTE),
+                                p_chave    => :P141_CHAVE,
+                                p_apelido  => :P141_APELIDO,
+                                p_padrao   => nvl(:P141_PADRAO, 'N') = 'S');
+                    :P141_CONTA_ID := l_id;
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 4679697168
+        }
+        successMessage {
+            successMessage: Conta salva. Use Testar conexão para conferir a chave.
+        }
+        serverSideCondition {
+            whenButtonPressed: @salvar
+        }
+    )
+
+    process testar (
+        name: Testar a conexão
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                declare
+                    l_ok boolean;
+                begin
+                    l_ok := pkg_honorario.testar_conta(:P141_CONTA_ID);
+                    apex_application.g_print_success_message :=
+                        case when l_ok then 'Conexão conferida.' else 'O provedor recusou a chave: veja a mensagem em Situação da conta.' end;
+                end;
+                ```
+        }
+        execution {
+            sequence: 20
+        }
+        advanced {
+            executionMappingIdentifier: 5434199944
+        }
+        serverSideCondition {
+            whenButtonPressed: @testar
+        }
+    )
+
+    process inativar (
+        name: Inativar a conta
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.inativar_conta(:P141_CONTA_ID);
+                ```
+        }
+        execution {
+            sequence: 30
+        }
+        advanced {
+            executionMappingIdentifier: 7580463684
+        }
+        serverSideCondition {
+            whenButtonPressed: @inativar
+        }
+    )
+
+    process apagar-chave (
+        name: Apagar a chave
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.apagar_credencial(:P141_CONTA_ID);
+                ```
+        }
+        execution {
+            sequence: 40
+        }
+        advanced {
+            executionMappingIdentifier: 7944836780
+        }
+        serverSideCondition {
+            whenButtonPressed: @apagar-chave
+        }
+    )
+
+    process close-dialog (
+        name: Fechar diálogo
+        type: closeDialog
+        settings {
+            showSuccessMessages: false
+        }
+        execution {
+            sequence: 50
+        }
+        advanced {
+            executionMappingIdentifier: 5951885185
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: FECHAR,INATIVAR,APAGAR_CHAVE
+        }
+    )
+
+    branch voltar (
+        name: Voltar para a conta
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 141
+                items: {
+                    P141_CONTA_ID: &P141_CONTA_ID.
+                }
+            }
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: SALVAR,TESTAR
+        }
+    )
+
+)

@@ -65,7 +65,7 @@ docs/      01-arquitetura.md, 02-app-apex.md, 03-deploy.md, 04-escopo-agro.md (r
            09-nfse-nacional-focus.md (emissão de NFS-e Nacional pela Focus NFe),
            10-protocolo.md (protocolo escritório x cliente: portal, link mágico, arquivos no R2, avisos),
            11-consulta-cnpj.md (consulta automática de CNPJ na página 21 pela BrasilAPI),
-           12-honorarios.md (escritório cobra honorários dos clientes: Pix estático, Stone, Asaas; BTG/C6 pendentes),
+           12-honorarios.md (escritório cobra honorários dos clientes: Pix estático, Stone, Asaas; páginas 140-146; BTG/C6 pendentes),
            contratos/ (OpenAPI, exemplos, lcdpr-leiaute-1.3.md, openapi-midia.json do Worker de mídia,
            openapi-stone.json = recorte da Pagar.me v5, openapi-zapi.json = recorte do send-text da Z-API,
            openapi-focus-nfsen.json = recorte dos 5 métodos da NFS-e Nacional da Focus NFe,

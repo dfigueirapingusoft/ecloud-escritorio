@@ -1,0 +1,25 @@
+lov honorario-formas (
+    name: HONORARIO_FORMAS
+    source {
+        location: staticValues
+    }
+
+    entry honorario-formas-1 (
+        sequence: 1
+        display: Pix
+        return: PIX
+    )
+
+    entry honorario-formas-2 (
+        sequence: 2
+        display: Boleto
+        return: BOLETO
+    )
+
+    entry honorario-formas-3 (
+        sequence: 3
+        display: Link de pagamento
+        return: LINK
+    )
+
+)

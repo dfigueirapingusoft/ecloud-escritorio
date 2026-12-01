@@ -1,0 +1,449 @@
+page 146 (
+    name: Cobrança avulsa
+    alias: COBRANCA-AVULSA
+    title: Cobrança avulsa
+    pageGroup: @honorarios
+    appearance {
+        pageMode: modalDialog
+        dialogTemplate: @/modal-dialog
+        templateOptions: #DEFAULT#
+    }
+    dialog {
+        chained: false
+        resizable: false
+        width: 720
+    }
+    javaScript {
+        functionAndGlobalVariableDeclaration:
+            ```javascript
+            // Pix estático não usa conta nem forma (é sempre Pix com a chave do escritório).
+            var ecAvulsa = {
+                aplicarMeio: function () {
+                    var pix = apex.item("P146_MEIO").getValue() === "PIX_ESTATICO";
+                    ["P146_CONTA_ID", "P146_FORMA"].forEach(function (i) { pix ? apex.item(i).hide() : apex.item(i).show(); });
+                }
+            };
+            ```
+        executeWhenPageLoads:
+            ```javascript
+            ecAvulsa.aplicarMeio();
+            apex.jQuery("#P146_MEIO").on("change", ecAvulsa.aplicarMeio);
+            ```
+    }
+    security {
+        authorizationScheme: @contador-ou-administrador
+    }
+
+    region buttons (
+        name: Botões
+        type: staticContent
+        layout {
+            sequence: 90
+            slot: dialogFooter
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region avulsa (
+        name: Cobrança avulsa
+        type: staticContent
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P146_CLIENTE_ID (
+        type: selectList
+        label {
+            label: Cliente
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @avulsa
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: sharedComponent
+            lov: @clientes
+            displayNullValue: true
+            nullDisplayValue: - Escolha o cliente -
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_DESCRICAO (
+        type: textField
+        label {
+            label: Descrição
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @avulsa
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+            maxLength: 200
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_VALOR (
+        type: numberField
+        label {
+            label: Valor (R$)
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @avulsa
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        settings {
+            minValue: 0.01
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_VENCIMENTO (
+        type: datePicker
+        label {
+            label: Vencimento
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @avulsa
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        default {
+            type: expression
+            plsqlExpression: trunc(current_date) + 5
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_MEIO (
+        type: selectList
+        label {
+            label: Meio de cobrança
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @avulsa
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: sharedComponent
+            lov: @honorario-meios
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: PIX_ESTATICO
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_CONTA_ID (
+        type: selectList
+        label {
+            label: Conta do provedor
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @avulsa
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select case ambiente when 'SANDBOX' then 'Sandbox' else 'Produção' end
+                       || case when apelido is not null then ' · ' || apelido end
+                       || case when padrao = 'S' then ' (padrão)' end as d,
+                       conta_id as r
+                  from honorario_conta
+                 where provedor = :P146_MEIO
+                   and situacao <> 'INATIVA'
+                   and credencial is not null
+                 order by case padrao when 'S' then 0 else 1 end, ambiente
+                ```
+            displayNullValue: true
+            nullDisplayValue: - Conta padrão -
+        }
+        cascadingLov {
+            parentItems: P146_MEIO
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_FORMA (
+        type: radioGroup
+        label {
+            label: Forma
+            alignment: right
+        }
+        layout {
+            sequence: 70
+            region: @avulsa
+            slot: regionBody
+            columnSpan: 8
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @honorario-formas
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: PIX
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P146_EMITIR (
+        type: switch
+        label {
+            label: Emitir agora
+            alignment: right
+        }
+        layout {
+            sequence: 80
+            region: @avulsa
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: S
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button cancel (
+        buttonName: CANCEL
+        label: Cancelar
+        layout {
+            sequence: 10
+            region: @buttons
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    button create (
+        buttonName: CREATE
+        label: Criar cobrança
+        layout {
+            sequence: 20
+            region: @buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    dynamicAction cancel-dialog (
+        name: Cancelar diálogo
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @cancel
+        }
+        action native-dialog-cancel (
+            action: cancelDialog
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    process criar (
+        name: Criar a cobrança
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Pix estático já nasce em aberto com o copia e cola; Stone e Asaas são
+                -- emitidos aqui se "Emitir agora" estiver ligado (recusa vira ERRO_EMISSAO).
+                declare
+                    l_id number;
+                begin
+                    l_id := pkg_honorario.gerar_avulsa(
+                                p_cliente_id => :P146_CLIENTE_ID,
+                                p_descricao  => :P146_DESCRICAO,
+                                p_valor      => to_number(:P146_VALOR),
+                                p_vencimento => to_date(:P146_VENCIMENTO, 'DD/MM/YYYY'),
+                                p_meio       => :P146_MEIO,
+                                p_forma      => case when :P146_MEIO = 'PIX_ESTATICO' then 'PIX' else :P146_FORMA end,
+                                p_conta_id   => case when :P146_MEIO = 'PIX_ESTATICO' then null else to_number(:P146_CONTA_ID) end);
+                    if :P146_MEIO <> 'PIX_ESTATICO' and nvl(:P146_EMITIR, 'S') = 'S' then
+                        pkg_honorario.emitir(l_id);
+                    end if;
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 4824936405
+        }
+        serverSideCondition {
+            whenButtonPressed: @create
+        }
+    )
+
+    process close-dialog (
+        name: Fechar diálogo
+        type: closeDialog
+        settings {
+            showSuccessMessages: false
+        }
+        execution {
+            sequence: 50
+        }
+        advanced {
+            executionMappingIdentifier: 8162242903
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: CREATE
+        }
+    )
+)

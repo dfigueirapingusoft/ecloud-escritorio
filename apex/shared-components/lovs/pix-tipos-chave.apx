@@ -1,0 +1,37 @@
+lov pix-tipos-chave (
+    name: PIX_TIPOS_CHAVE
+    source {
+        location: staticValues
+    }
+
+    entry pix-tipos-chave-1 (
+        sequence: 1
+        display: CNPJ
+        return: CNPJ
+    )
+
+    entry pix-tipos-chave-2 (
+        sequence: 2
+        display: CPF
+        return: CPF
+    )
+
+    entry pix-tipos-chave-3 (
+        sequence: 3
+        display: E-mail
+        return: EMAIL
+    )
+
+    entry pix-tipos-chave-4 (
+        sequence: 4
+        display: Telefone
+        return: TELEFONE
+    )
+
+    entry pix-tipos-chave-5 (
+        sequence: 5
+        display: Chave aleatória
+        return: ALEATORIA
+    )
+
+)

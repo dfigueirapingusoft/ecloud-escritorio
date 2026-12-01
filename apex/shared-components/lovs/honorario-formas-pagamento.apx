@@ -1,0 +1,49 @@
+lov honorario-formas-pagamento (
+    name: HONORARIO_FORMAS_PAGAMENTO
+    source {
+        location: staticValues
+    }
+
+    entry honorario-formas-pagamento-1 (
+        sequence: 1
+        display: Pix
+        return: PIX
+    )
+
+    entry honorario-formas-pagamento-2 (
+        sequence: 2
+        display: Boleto
+        return: BOLETO
+    )
+
+    entry honorario-formas-pagamento-3 (
+        sequence: 3
+        display: Cartão de crédito
+        return: CARTAO_CREDITO
+    )
+
+    entry honorario-formas-pagamento-4 (
+        sequence: 4
+        display: Cartão de débito
+        return: CARTAO_DEBITO
+    )
+
+    entry honorario-formas-pagamento-5 (
+        sequence: 5
+        display: Dinheiro
+        return: DINHEIRO
+    )
+
+    entry honorario-formas-pagamento-6 (
+        sequence: 6
+        display: Transferência
+        return: TRANSFERENCIA
+    )
+
+    entry honorario-formas-pagamento-7 (
+        sequence: 7
+        display: Outro
+        return: OUTRO
+    )
+
+)

@@ -1,0 +1,25 @@
+lov honorario-contrato-situacoes (
+    name: HONORARIO_CONTRATO_SITUACOES
+    source {
+        location: staticValues
+    }
+
+    entry honorario-contrato-situacoes-1 (
+        sequence: 1
+        display: Ativo
+        return: ATIVO
+    )
+
+    entry honorario-contrato-situacoes-2 (
+        sequence: 2
+        display: Suspenso
+        return: SUSPENSO
+    )
+
+    entry honorario-contrato-situacoes-3 (
+        sequence: 3
+        display: Encerrado
+        return: ENCERRADO
+    )
+
+)

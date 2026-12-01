@@ -79,6 +79,13 @@ editável e gráficos seguem o `example-1`.
 | 133 | Link do protocolo (alias `link`) | público | Troca `P133_TOKEN` pela sessão (`pkg_ecloud_ctx.usar_link`), faz commit e vai para a 134 sem o token; link inválido mostra o motivo. |
 | 134 | Protocolo pelo link | público | Igual à 132 sem menu (template *Minimal*), sem cancelar; o protocolo vem do contexto LINK, nunca da URL. |
 | 135 | Minhas notificações | todos | E-mail, celular e canais dos avisos (`pkg_ecloud_portal.minhas_notificacoes`). No menu do usuário. |
+| 140 | Contas de cobrança | Administrador | Chave Pix do escritório (tipo, chave, recebedor, cidade; vazia desliga o Pix estático) e relatório das contas Stone/Asaas com chave mascarada, aviso de pagamento e último teste; **Nova conta**. |
+| 141 | Conta de cobrança | Administrador | Modal: provedor e ambiente (fixos depois de criada), chave da API (vai para a Web Credential `HON_<id>`, campo de senha), apelido, padrão; situação com a URL do aviso; **Testar conexão**, **Inativar**, **Apagar a chave** (`pkg_honorario.salvar_conta`/`testar_conta`/`inativar_conta`/`apagar_credencial`). |
+| 142/143 | Contratos de honorários | equipe (grava: Contador ou Administrador) | Relatório e modal do `HONORARIO_CONTRATO`: cliente, descrição, valor, dia do vencimento, situação, meio, conta (vazia = padrão do provedor), forma, primeiro/último mês, dias de antecedência. Pix estático esconde conta e forma. |
+| 144 | Cobranças de honorários | equipe | **Gerar o mês** (`gerar_competencia`, com ou sem emitir; Contador ou Administrador) e relatório interativo das cobranças; **Nova cobrança avulsa**. |
+| 145 | Cobrança de honorários | equipe | Resumo, QR Code e copia e cola do Pix (**Copiar Pix**), linha digitável, **Abrir boleto ou link**, **Emitir**, **Atualizar situação**, **Cancelar** e **Desfazer a baixa** com motivo, **Dar baixa** e linha do tempo (`HONORARIO_EVENTO`). |
+| 146 | Cobrança avulsa | Contador ou Administrador | Modal: cliente, descrição, valor, vencimento, meio, conta, forma e **Emitir agora** (`gerar_avulsa` + `emitir`). |
+| 21 (honorários) | Cliente | equipe | Faixa com os contratos ativos, cobranças em aberto, vencidas e último pagamento, com link para a 144. |
 | 21 (portal) | Cliente | Administrador/Contador | Celular e canais dos avisos do contato; região **Acesso ao portal**: pessoas, convite (`convidar`), reenviar, ativar e desativar. |
 | 9999 | Entrar | público | Cartão de vidro com o logo, links **Esqueci a senha** e **Cadastre seu escritório** e, à esquerda, a vitrine: carrossel de anúncios e depoimentos aprovados (docs/06-vitrine-login.md). |
 
