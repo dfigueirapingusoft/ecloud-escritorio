@@ -52,8 +52,9 @@ db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+
            04_views.sql, 05_dados_iniciais.sql,
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
            06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql,
-           06g_pacotes_body_protocolo.sql, 06h_pacotes_body_cnpj.sql), 07_primeiro_admin.sql,
-           08_ords_aviso_stone.sql (webhooks Stone e Focus),
+           06g_pacotes_body_protocolo.sql, 06h_pacotes_body_cnpj.sql,
+           06i_pacotes_body_honorarios.sql), 07_primeiro_admin.sql,
+           08_ords_aviso_stone.sql (webhooks Stone, Focus e honorários),
            instalar.sql, manutencao_limpar_schema_errado.sql (objetos instalados no schema errado), testes/
 apex/      fonte APEXlang 26.2 (fase 3): application.apx, shared-components/ (static-files/app.css com a
            paleta Ecloud, anuncios.js, depoimentos.js, cep.js, app-processes.apx), pages/
@@ -92,6 +93,8 @@ sql ECLOUD@base @testes/fase2_protocolo.sql    # protocolo sem HTTP (Worker e en
 sql ECLOUD@base @testes/fase2_protocolo_integracao.sql 51999990000  # Worker real + WhatsApp real ("-" pula)
 sql ECLOUD@base @testes/fase2_cnpj.sql        # consulta de CNPJ sem HTTP (exemplo do contrato; grava e apaga)
 sql ECLOUD@base @testes/fase2_cnpj_integracao.sql 19131243000197  # BrasilAPI real
+sql ECLOUD@base @testes/fase2_honorarios.sql   # honorários sem HTTP (Pix, Asaas e Stone simulados; grava e apaga)
+sql ECLOUD@base @testes/fase2_honorarios_integracao.sql <USUARIO_ADMIN> <CLIENTE_ID>  # sandbox real Asaas/Stone
 node cloudflare/midia/worker.test.mjs          # Worker de mídia com R2 simulado
 sql ECLOUD@base @testes/fase2_integracao.sql   # HTTP real; precisa de APEX + credencial + RTC_CONFIG
 python3 tools/validar_contratos.py
@@ -176,8 +179,11 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   mensal, sem IE e sem tempo real. Cache `CNPJ_CONSULTA` comum aos escritórios, sem VPD de propósito; regime/CRT
   só sugeridos (MEI -> SIMPLES/4, Simples -> SIMPLES/1, não optante -> REGULAR/3).
 * Honorários (`docs/12-honorarios.md`): credencial de cada conta de cobrança do escritório na Web Credential
-  `HON_<CONTA_ID>`. BTG: APIs de banking só com Authorization Code (sem client credentials, sem mTLS); **um app
-  do Ecloud (plataforma)**, cada escritório autoriza pelo "Conectar BTG" (decisão do Daniel em 01/12/2026).
-  C6: portal bloqueia acesso automatizado, falta documentação.
+  `HON_<CONTA_ID>`. Webhook por conta: `<HONORARIO_AVISO_BASE_URL>/honorarios/aviso/<stone|asaas>/<AVISO_TOKEN>`
+  (Asaas confere `asaas-access-token` pelo SHA-256); emitir grava `ERRO_EMISSAO` em vez de levantar erro do
+  provedor; testes offline com `pkg_honorario.simular_http` (jobs só com `p_escritorio_id`). BTG: APIs de
+  banking só com Authorization Code (sem client credentials, sem mTLS); **um app do Ecloud (plataforma)**, cada
+  escritório autoriza pelo "Conectar BTG" (decisão do Daniel em 01/12/2026). C6: portal bloqueia acesso
+  automatizado, falta documentação.
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).

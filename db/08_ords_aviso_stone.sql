@@ -17,7 +17,19 @@
 -- 400 (corpo inválido), 200 (guardado) ou 500. O aviso nunca vale como prova
 -- de pagamento: ele só dispara a releitura do pedido na Stone.
 --
--- Idempotente (redefine o módulo inteiro). Sem ORDS no banco, só avisa.
+-- Honorários (docs/12-honorarios.md), módulo ecloud.honorarios:
+--
+--   POST <HONORARIO_AVISO_BASE_URL>/honorarios/aviso/<stone|asaas>/<AVISO_TOKEN>
+--
+-- Uma URL por conta do escritório (PKG_HONORARIO.url_aviso). O token da URL
+-- acha a conta e o escritório; no Asaas o cabeçalho asaas-access-token ainda
+-- precisa conferir com o SHA-256 guardado (401 se não conferir). O handler
+-- grava o aviso (PKG_HONORARIO.RECEBER_AVISO) e já processa (releitura no
+-- provedor com a credencial da conta). Responde 200 também para rota ou
+-- cobrança desconhecida (o provedor não insiste), 400 para corpo que não é
+-- JSON e 500 para erro interno.
+--
+-- Idempotente (redefine os módulos inteiros). Sem ORDS no banco, só avisa.
 -- Executar conectado como o schema da aplicação (chamado por instalar.sql).
 --------------------------------------------------------------------------------
 declare
@@ -90,8 +102,49 @@ begin
     l_status := pkg_nfsen.receber_aviso(:token, :body_text);
     :status_code := l_status;
 end;~');
+            ords.define_module(
+                p_module_name    => 'ecloud.honorarios',
+                p_base_path      => '/honorarios/',
+                p_items_per_page => 0,
+                p_status         => 'PUBLISHED',
+                p_comments       => 'Ecloud: avisos (webhooks) das cobranças de honorários (Stone e Asaas do escritório)');
+            ords.define_template(
+                p_module_name    => 'ecloud.honorarios',
+                p_pattern        => 'aviso/:provedor/:token',
+                p_comments       => 'Provedor (stone|asaas) e AVISO_TOKEN da conta do escritório');
+            ords.define_handler(
+                p_module_name    => 'ecloud.honorarios',
+                p_pattern        => 'aviso/:provedor/:token',
+                p_method         => 'POST',
+                p_source_type    => ords.source_type_plsql,
+                p_mimes_allowed  => null,
+                p_comments       => 'Guarda o aviso e relê a cobrança no provedor',
+                p_source         => q'~
+declare
+    l_aviso number;
+begin
+    l_aviso := pkg_honorario.receber_aviso(:provedor, :token, :body_text, :asaas_token);
+    if l_aviso is not null then
+        pkg_honorario.processar_avisos(l_aviso);
+    end if;
+    :status_code := 200;
+exception
+    when others then
+        :status_code := case sqlcode when -20219 then 401 when -20214 then 400 else 500 end;
+end;~');
+            ords.define_parameter(
+                p_module_name        => 'ecloud.honorarios',
+                p_pattern            => 'aviso/:provedor/:token',
+                p_method             => 'POST',
+                p_name               => 'asaas-access-token',
+                p_bind_variable_name => 'asaas_token',
+                p_source_type        => 'HEADER',
+                p_param_type         => 'STRING',
+                p_access_method      => 'IN',
+                p_comments           => 'authToken do webhook do Asaas (conferido pelo SHA-256)');
             commit;
         end;]';
-    dbms_output.put_line('OK: endpoints POST .../ecloud/stone/:token e .../ecloud/focus/:token publicados no ORDS.');
+    dbms_output.put_line('OK: endpoints POST .../ecloud/stone/:token, .../ecloud/focus/:token e '
+                         || '.../honorarios/aviso/:provedor/:token publicados no ORDS.');
 end;
 /

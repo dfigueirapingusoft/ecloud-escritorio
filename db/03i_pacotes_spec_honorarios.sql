@@ -1,8 +1,8 @@
 --------------------------------------------------------------------------------
 -- 03i_pacotes_spec_honorarios.sql
 -- Specs da cobrança de honorários do escritório aos clientes. Chamado por
--- 03_pacotes_spec.sql (depois do 03h). Os bodies entram na fase 2
--- (06i_pacotes_body_honorarios.sql).
+-- 03_pacotes_spec.sql (depois do 03h). Bodies em
+-- 06i_pacotes_body_honorarios.sql (fase 2).
 -- Tabelas em 01i_tabelas_honorarios.sql; regras em docs/12-honorarios.md;
 -- contratos em docs/contratos/openapi-asaas.json, openapi-stone.json e
 -- pix-brcode-estatico.md.
@@ -326,7 +326,7 @@ as
     -- escritório; nos provedores, o que veio deles).
     function pix_copia_cola(p_cobranca_id in number) return varchar2;
 
-    -- Rótulo e classe do badge da situação (para os relatórios).
+    -- Rótulo da situação para as telas (A_EMITIR -> 'A emitir').
     function situacao_label(p_situacao in varchar2) return varchar2 deterministic;
 
     ----------------------------------------------------------------------------
@@ -345,16 +345,51 @@ as
         p_token_header  in varchar2 default null) return number;
 
     -- Processa os avisos RECEBIDO (relê a cobrança citada com a credencial da
-    -- conta). Job a cada minuto e chamado logo após RECEBER_AVISO. Commit por aviso.
-    procedure processar_avisos;
+    -- conta). p_aviso_id nulo = todos (job ECLOUD_HONORARIOS_AVISOS, a cada 2
+    -- minutos); o handler ORDS chama com o aviso que acabou de gravar. Erro
+    -- conta uma tentativa; na 8ª o aviso vira ERRO. Commit por aviso.
+    procedure processar_avisos(p_aviso_id in number default null);
 
     -- Job diário: gera as cobranças das competências cujo vencimento cai
-    -- dentro de GERAR_DIAS_ANTES/HONORARIO_GERAR_DIAS, emite as A_EMITIR,
-    -- marca VENCIDO as PIX_ESTATICO vencidas. Commit por cobrança.
-    procedure rotina_diaria;
+    -- entre p_hoje e p_hoje + GERAR_DIAS_ANTES/HONORARIO_GERAR_DIAS (não
+    -- recria competência cancelada nem gera competência já vencida: essas o
+    -- escritório gera à mão), emite as A_EMITIR de conta ativa com vencimento
+    -- a partir de p_hoje e marca VENCIDO as PIX_ESTATICO vencidas. Commit por
+    -- cobrança. p_hoje e p_escritorio_id (só um escritório) existem para os
+    -- testes; com a simulação ligada, p_escritorio_id é obrigatório.
+    procedure rotina_diaria(p_hoje in date default trunc(sysdate), p_escritorio_id in number default null);
 
     -- Job de conferência: relê no provedor as PENDENTE/VENCIDO sem consulta
     -- há HONORARIO_CONSULTA_HORAS (Stone sem webhook, aviso perdido).
-    procedure consultar_pendentes;
+    -- p_escritorio_id como em ROTINA_DIARIA.
+    procedure consultar_pendentes(p_escritorio_id in number default null);
+
+    -- Jobs ECLOUD_HONORARIOS (diário, 05:30), ECLOUD_HONORARIOS_CONSULTA (a
+    -- cada HONORARIO_CONSULTA_HORAS) e ECLOUD_HONORARIOS_AVISOS (a cada 2
+    -- minutos). Idempotente.
+    procedure criar_jobs;
+    procedure remover_jobs;
+
+    ----------------------------------------------------------------------------
+    -- Testes offline (fase2_honorarios.sql). Com a simulação ligada, nenhuma
+    -- chamada sai do banco: PKG_HON_ASAAS e PKG_HON_STONE pegam a resposta da
+    -- fila montada por SIMULAR_RESPOSTA (a primeira que entrou) e a fila vazia
+    -- vale como "provedor não respondeu"; SALVAR_CONTA não grava a Web
+    -- Credential. Só liga em contexto de sistema e fora de uma sessão do APEX.
+    ----------------------------------------------------------------------------
+    procedure simular_http(p_ligar in boolean default true);
+    function simulando_http return boolean;
+    procedure simular_resposta(p_http_status in number, p_corpo in clob default null);
+    -- Usada pelos pacotes dos provedores no lugar de PKG_RTC_HTTP.
+    function resposta_simulada(
+        p_servico      in varchar2,
+        p_metodo       in varchar2,
+        p_caminho      in varchar2,
+        p_query        in varchar2 default null,
+        p_corpo        in clob     default null,
+        p_idempotencia in varchar2 default null) return pkg_rtc_http.t_resposta;
+    -- Requisições simuladas desde que a simulação ligou, em JSON:
+    -- [{"servico","metodo","caminho","query","idempotencia","corpo"}].
+    function requisicoes_simuladas return clob;
 end pkg_honorario;
 /
