@@ -131,6 +131,8 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
 * Função privada de pacote não pode ser usada dentro de SQL (PLS-00231): torne-a
   pública (ex.: `PKG_ECLOUD_UTIL`) ou calcule antes em variável.
 * `SQLERRM` também não entra em SQL (ORA-00904): guarde em variável antes do `UPDATE`/`INSERT`.
+* Teste de erro com `EXECUTE IMMEDIATE`: use bloco PL/SQL (`declare x ...; begin x := f(...); end;`); um `SELECT`
+  sem `INTO` só é analisado e não chama a função. `APEX_ESCAPE.HTML` também escapa `/` (`&#x2F;`).
 * `APEX_CREDENTIAL` é de direitos do invocador: rode como o schema da aplicação, não como SYS.
 * `DBMS_CRYPTO` exige o grant de `00_pre_requisitos.sql` (como ADMIN); sem ele os bodies do login não
   compilam. Use-o por SQL dinâmico em scripts de dados para não abortar a instalação.

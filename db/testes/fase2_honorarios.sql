@@ -81,6 +81,8 @@ declare
         if not nvl(p_ok, false) then l_falhas := l_falhas + 1; end if;
     end confere;
 
+    -- p_sql é um bloco PL/SQL: SELECT em EXECUTE IMMEDIATE sem INTO nem
+    -- chega a chamar a função (só é analisado), então não levanta o erro.
     function espera_erro(p_sql in varchar2, p_ora in number) return boolean is
     begin
         execute immediate p_sql;
@@ -297,11 +299,11 @@ begin
             pkg_pix_brcode.copia_e_cola('12345678000195', 'Escritório Silva', 'Porto Alegre', 1500, 'HON123')
             = '00020126360014br.gov.bcb.pix01141234567800019552040000530398654071500.005802BR5916ESCRITORIO SILVA6012PORTO ALEGRE62100506HON12363049739');
     confere('copia e cola sem chave é recusado (ORA-20214)',
-        espera_erro(q'[select pkg_pix_brcode.copia_e_cola(null, 'A', 'B') from dual]', -20214));
+        espera_erro(q'[declare x varchar2(4000); begin x := pkg_pix_brcode.copia_e_cola(null, 'A', 'B'); end;]', -20214));
     confere('txid com hífen é recusado (ORA-20214)',
-        espera_erro(q'[select pkg_pix_brcode.copia_e_cola('12345678000195', 'A', 'B', 1, 'HON-1') from dual]', -20214));
+        espera_erro(q'[declare x varchar2(4000); begin x := pkg_pix_brcode.copia_e_cola('12345678000195', 'A', 'B', 1, 'HON-1'); end;]', -20214));
     confere('valor zero é recusado (ORA-20214)',
-        espera_erro(q'[select pkg_pix_brcode.copia_e_cola('12345678000195', 'A', 'B', 0) from dual]', -20214));
+        espera_erro(q'[declare x varchar2(4000); begin x := pkg_pix_brcode.copia_e_cola('12345678000195', 'A', 'B', 0); end;]', -20214));
 
     ----------------------------------------------------------------------------
     -- 2. Contas de cobrança
@@ -361,7 +363,8 @@ begin
     l_clob := pkg_honorario.contas_html;
     confere('card das contas mostra só os 4 últimos caracteres',
             instr(l_clob, '•••• 1a2b') > 0 and instr(l_clob, 'aact_hmlg') = 0 and instr(l_clob, 'sk_test') = 0);
-    confere('card mostra a URL do aviso da Stone (cadastro manual)', instr(l_clob, '/honorarios/aviso/stone/' || l_token_st) > 0);
+    -- o card escapa o texto (no modo estendido do APEX a barra vira &#x2F;)
+    confere('card mostra a URL do aviso da Stone (cadastro manual)', instr(l_clob, apex_escape.html('/honorarios/aviso/stone/' || l_token_st)) > 0);
 
     nova_fila;
     resposta(200, '{"balance":10.5}');
@@ -736,7 +739,7 @@ begin
     confere('B não testa a conta de A (ORA-20214)',
         espera_erro('declare b boolean; begin b := pkg_honorario.testar_conta(' || l_ct_asaas || '); end;', -20214));
     confere('B não vê a URL do aviso da conta de A (ORA-20214)',
-        espera_erro('select pkg_honorario.url_aviso(' || l_ct_asaas || ') from dual', -20214));
+        espera_erro('declare x varchar2(4000); begin x := pkg_honorario.url_aviso(' || l_ct_asaas || '); end;', -20214));
 
     ----------------------------------------------------------------------------
     -- 9. Rotina diária e conferência das pendentes
