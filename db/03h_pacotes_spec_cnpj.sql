@@ -21,6 +21,7 @@
 --   -20202 a BrasilAPI não respondeu ou está indisponível (503, rede,
 --          tempo limite): a pessoa pode digitar os dados à mão
 --   -20203 resposta fora do contrato (JSON inválido ou sem razao_social)
+--   -20204 sem permissão (portal do cliente, link mágico ou sem escritório)
 --------------------------------------------------------------------------------
 set define off
 
@@ -31,6 +32,7 @@ as
     c_err_nao_encontrado  constant number := -20201;
     c_err_indisponivel    constant number := -20202;
     c_err_contrato        constant number := -20203;
+    c_err_permissao       constant number := -20204;
 
     -- Origem do resultado devolvido por CONSULTAR.
     c_origem_cache        constant varchar2(10) := 'CACHE';
@@ -39,30 +41,30 @@ as
     -- Dados de um CNPJ já no formato das colunas de CLIENTE. Cada campo diz
     -- de qual campo do schema CNPJ (openapi-brasilapi-cnpj.json) vem.
     type t_dados is record (
-        cnpj                varchar2(14),    -- cnpj (14 posições, sem máscara)
-        razao_social        varchar2(150),   -- razao_social
-        nome_fantasia       varchar2(150),   -- nome_fantasia (vazio -> nulo)
-        cep                 varchar2(8),     -- cep (só dígitos)
-        endereco            varchar2(150),   -- descricao_tipo_de_logradouro + ' ' + logradouro
-        numero              varchar2(6),     -- numero ('S/N' quando não há; cortado em 6)
-        complemento         varchar2(50),    -- complemento (cortado em 50)
-        bairro              varchar2(50),    -- bairro (cortado em 50)
-        uf                  varchar2(2),     -- uf (nulo quando 'EX', exterior)
+        cnpj                varchar2(14 char),    -- cnpj (14 posições, sem máscara)
+        razao_social        varchar2(150 char),   -- razao_social
+        nome_fantasia       varchar2(150 char),   -- nome_fantasia (vazio -> nulo)
+        cep                 varchar2(8 char),     -- cep (só dígitos)
+        endereco            varchar2(150 char),   -- descricao_tipo_de_logradouro + ' ' + logradouro
+        numero              varchar2(6 char),     -- numero ('S/N' quando não há; cortado em 6)
+        complemento         varchar2(50 char),    -- complemento (cortado em 50)
+        bairro              varchar2(50 char),    -- bairro (cortado em 50)
+        uf                  varchar2(2 char),     -- uf (nulo quando 'EX', exterior)
         municipio_ibge      number(9),       -- codigo_municipio_ibge (nulo quando o
                                              --   município não está no cache de UF/municípios)
-        municipio_nome      varchar2(150),   -- municipio (só para exibir)
-        telefone            varchar2(20),    -- ddd_telefone_1 (só dígitos)
-        email               varchar2(255),   -- email (minúsculas)
-        cnae_principal      varchar2(7),     -- cnae_fiscal (7 dígitos, com zeros à esquerda)
-        cnae_descricao      varchar2(300),   -- cnae_fiscal_descricao
-        situacao_cadastral  varchar2(10),    -- descricao_situacao_cadastral
+        municipio_nome      varchar2(150 char),   -- municipio (só para exibir)
+        telefone            varchar2(20 char),    -- ddd_telefone_1 (só dígitos)
+        email               varchar2(255 char),   -- email (minúsculas)
+        cnae_principal      varchar2(7 char),     -- cnae_fiscal (7 dígitos, com zeros à esquerda)
+        cnae_descricao      varchar2(300 char),   -- cnae_fiscal_descricao
+        situacao_cadastral  varchar2(10 char),    -- descricao_situacao_cadastral
         data_situacao       date,            -- data_situacao_cadastral
-        opcao_simples       varchar2(1),     -- opcao_pelo_simples: S | N | nulo
-        opcao_mei           varchar2(1),     -- opcao_pelo_mei: S | N | nulo
-        matriz_filial       varchar2(6),     -- descricao_identificador_matriz_filial
-        regime_sugerido     varchar2(20),    -- sugerir_regime(opcao_simples, opcao_mei)
-        crt_sugerido        varchar2(1),     -- sugerir_crt(opcao_simples, opcao_mei)
-        origem              varchar2(10),    -- C_ORIGEM_CACHE | C_ORIGEM_API
+        opcao_simples       varchar2(1 char),     -- opcao_pelo_simples: S | N | nulo
+        opcao_mei           varchar2(1 char),     -- opcao_pelo_mei: S | N | nulo
+        matriz_filial       varchar2(6 char),     -- descricao_identificador_matriz_filial
+        regime_sugerido     varchar2(20 char),    -- sugerir_regime(opcao_simples, opcao_mei)
+        crt_sugerido        varchar2(1 char),     -- sugerir_crt(opcao_simples, opcao_mei)
+        origem              varchar2(10 char),    -- C_ORIGEM_CACHE | C_ORIGEM_API
         consultado_em       timestamp with local time zone,  -- quando a BrasilAPI respondeu
         chamada_id          number           -- RTC_CHAMADA_LOG da resposta usada
     );
@@ -86,7 +88,9 @@ as
     -- GET C_PATH_BRASILAPI_CNPJ/{cnpj} e guarda a resposta (200 e 404; 400,
     -- 503 e falhas nunca entram no cache). P_FORCAR = true ignora o cache
     -- (botão "Consultar de novo"). P_CLIENTE_ID vai como referência do log.
-    -- Erros: -20200, -20201, -20202, -20203. Não faz commit do chamador: o
+    -- Se a BrasilAPI falhar (-20202) e houver resposta 200 vencida no cache,
+    -- devolve a do cache (ORIGEM = CACHE, CONSULTADO_EM antigo) em vez do erro.
+    -- Erros: -20200 a -20204. Não faz commit do chamador: o
     -- cache é gravado em transação autônoma (o log já é).
     function consultar(
         p_cnpj         in varchar2,
