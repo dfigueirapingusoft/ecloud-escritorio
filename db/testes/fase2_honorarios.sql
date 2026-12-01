@@ -26,6 +26,8 @@ set define off
 
 -- No Autonomous Database o DML paralelo vem ligado: o DELETE da limpeza em
 -- tabela já alterada na transação dá ORA-12839. Os testes rodam sem ele.
+-- O ALTER SESSION exige não ter transação aberta (ORA-12841): fecha antes.
+commit;
 alter session disable parallel dml;
 
 declare
