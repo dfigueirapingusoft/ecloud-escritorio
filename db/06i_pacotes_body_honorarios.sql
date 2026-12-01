@@ -873,10 +873,14 @@ as
                      when l_cob.vencimento < trunc(sysdate) then pkg_honorario.c_sit_vencido
                      else pkg_honorario.c_sit_pendente
                  end;
+        -- paid_at vem em UTC; a data do pagamento é a de São Paulo. A conversão
+        -- fica em SQL (em expressão PL/SQL dava PLS-00382).
         begin
-            l_data := cast(from_tz(cast(to_timestamp(substr(l_pago_em, 1, 19), 'YYYY-MM-DD"T"HH24:MI:SS') as timestamp), 'UTC')
-                           at time zone 'America/Sao_Paulo' as date);
-            l_data := trunc(l_data);
+            select trunc(cast(from_tz(to_timestamp(substr(l_pago_em, 1, 19), 'YYYY-MM-DD"T"HH24:MI:SS'), 'UTC')
+                              at time zone 'America/Sao_Paulo' as date))
+              into l_data
+              from dual
+             where l_pago_em is not null;
         exception
             when others then l_data := null;
         end;
@@ -1329,7 +1333,9 @@ as
         end if;
         if l_conta.credencial is not null and not g_simular then
             garantir_workspace;
-            apex_credential.clear_persistent_credentials(p_credential_static_id => l_conta.credencial);
+            -- apaga a Web Credential inteira (o APEX não tem "limpar só o segredo");
+            -- salvar a conta de novo com chave recria a credencial
+            apex_credential.drop_credential(p_credential_static_id => l_conta.credencial);
         end if;
         update honorario_conta
            set credencial = null, chave_final = null, aviso_segredo_hash = null, aviso_situacao = 'PENDENTE'
