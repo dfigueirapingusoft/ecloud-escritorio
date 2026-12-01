@@ -1105,6 +1105,7 @@ as
     is
         l_id  number;
         l_cob honorario_cobranca%rowtype;
+        l_pix honorario_cobranca.pix_copia_cola%type;
     begin
         if p_meio = c_meio_pix_estatico then
             exigir_pix_escritorio(p_escritorio_id);
@@ -1120,8 +1121,10 @@ as
         l_cob := cobranca(l_id);
         if p_meio = c_meio_pix_estatico then
             l_cob.pix_txid := pkg_pix_brcode.txid_cobranca(l_id);
+            -- função privada não entra em SQL (PLS-00231): calcula antes
+            l_pix := montar_pix(l_cob);
             update honorario_cobranca
-               set pix_txid = l_cob.pix_txid, pix_copia_cola = montar_pix(l_cob)
+               set pix_txid = l_cob.pix_txid, pix_copia_cola = l_pix
              where cobranca_id = l_id;
         end if;
         evento(l_cob, 'GERADA', null, l_cob.situacao,
@@ -1440,6 +1443,7 @@ as
         l_conta honorario_conta%rowtype;
         l_msg   varchar2(1000);
         l_de    varchar2(15);
+        l_pix   honorario_cobranca.pix_copia_cola%type;
     begin
         exigir(c_perfis_cobrar);
         l_cob := cobranca(p_cobranca_id, true);
@@ -1449,7 +1453,8 @@ as
             if l_cob.situacao not in (c_sit_pendente, c_sit_vencido) then
                 raise_application_error(c_err_situacao, 'Só a cobrança Pix em aberto tem o copia e cola refeito.');
             end if;
-            update honorario_cobranca set pix_copia_cola = montar_pix(l_cob) where cobranca_id = p_cobranca_id;
+            l_pix := montar_pix(l_cob);   -- função privada não entra em SQL (PLS-00231)
+            update honorario_cobranca set pix_copia_cola = l_pix where cobranca_id = p_cobranca_id;
             return;
         end if;
 
