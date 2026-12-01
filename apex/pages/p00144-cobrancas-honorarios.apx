@@ -1,0 +1,551 @@
+page 144 (
+    name: Cobranças de honorários
+    alias: COBRANCAS-HONORARIOS
+    title: Cobranças de honorários
+    pageGroup: @honorarios
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region gerar (
+        name: Gerar as cobranças do mês
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>O Ecloud já gera sozinho, todo dia, as cobranças dos contratos ativos que vencem nos próximos dias.
+                Use este botão para adiantar um mês inteiro. Rodar de novo não duplica.</p>
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    pageItem P144_COMPETENCIA (
+        type: selectList
+        label {
+            label: Mês
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @gerar
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select to_char(add_months(trunc(current_date, 'MM'), level - 3), 'MM/YYYY') as d,
+                       to_char(add_months(trunc(current_date, 'MM'), level - 3), 'YYYY-MM-DD') as r
+                  from dual
+                connect by level <= 5
+                ```
+            displayNullValue: false
+        }
+        default {
+            type: expression
+            plsqlExpression: to_char(trunc(current_date, 'MM'), 'YYYY-MM-DD')
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P144_EMITIR (
+        type: switch
+        label {
+            label: Emitir no provedor
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @gerar
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            useDefaults: false
+            onValue: S
+            offValue: N
+        }
+        default {
+            type: static
+            staticValue: S
+        }
+        help {
+            inlineHelpText: Desligado, as cobranças da Stone e do Asaas ficam "A emitir" para você conferir antes.
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button gerar (
+        buttonName: GERAR
+        label: Gerar o mês
+        layout {
+            sequence: 10
+            region: @gerar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    region cobrancas (
+        name: Cobranças
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select b.cobranca_id,
+                       c.razao_social as cliente,
+                       to_char(b.competencia, 'MM/YYYY') as competencia,
+                       b.descricao,
+                       b.valor,
+                       b.vencimento,
+                       b.meio,
+                       b.forma,
+                       b.situacao,
+                       b.pago_em,
+                       b.valor_pago,
+                       case b.baixa_manual when 'S' then 'Manual' end as baixa,
+                       b.mensagem_erro
+                  from honorario_cobranca b
+                  join cliente c
+                    on c.cliente_id = b.cliente_id
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                page: 145
+                items: {
+                    P145_COBRANCA_ID: \#COBRANCA_ID#\
+                }
+                action: resetPagination
+            }
+            linkIcon: <span aria-label="Abrir"><span class="fa fa-edit" aria-hidden="true" title="Abrir"></span></span>
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: Nenhuma cobrança. Cadastre os contratos de honorários ou crie uma cobrança avulsa.
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column COBRANCA_ID (
+            type: plainText
+            heading {
+                heading: Nº
+            }
+            layout {
+                sequence: 1
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column CLIENTE (
+            type: plainText
+            heading {
+                heading: Cliente
+            }
+            layout {
+                sequence: 2
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column COMPETENCIA (
+            type: plainText
+            heading {
+                heading: Competência
+            }
+            layout {
+                sequence: 3
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column DESCRICAO (
+            type: plainText
+            heading {
+                heading: Descrição
+            }
+            layout {
+                sequence: 4
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column VALOR (
+            type: plainText
+            heading {
+                heading: Valor
+            }
+            layout {
+                sequence: 5
+            }
+            appearance {
+                formatMask: FML999G999G999G990D00
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column VENCIMENTO (
+            type: plainText
+            heading {
+                heading: Vencimento
+            }
+            layout {
+                sequence: 6
+            }
+            appearance {
+                formatMask: DD/MM/YYYY
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column MEIO (
+            type: plainTextBasedOnLov
+            heading {
+                heading: Meio
+            }
+            lov {
+                lov: @honorario-meios
+            }
+            layout {
+                sequence: 7
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column FORMA (
+            type: plainTextBasedOnLov
+            heading {
+                heading: Forma
+            }
+            lov {
+                lov: @honorario-formas
+            }
+            layout {
+                sequence: 8
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SITUACAO (
+            type: plainTextBasedOnLov
+            heading {
+                heading: Situação
+            }
+            lov {
+                lov: @honorario-situacoes
+            }
+            layout {
+                sequence: 9
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PAGO_EM (
+            type: plainText
+            heading {
+                heading: Pago em
+            }
+            layout {
+                sequence: 10
+            }
+            appearance {
+                formatMask: DD/MM/YYYY
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column VALOR_PAGO (
+            type: plainText
+            heading {
+                heading: Valor pago
+            }
+            layout {
+                sequence: 11
+            }
+            appearance {
+                formatMask: FML999G999G999G990D00
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column BAIXA (
+            type: plainText
+            heading {
+                heading: Baixa
+            }
+            layout {
+                sequence: 12
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column MENSAGEM_ERRO (
+            type: plainText
+            heading {
+                heading: Erro
+            }
+            layout {
+                sequence: 13
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        savedReport 4815569017 (
+            visibility: primaryDefault
+            view {
+                rowsPerPage: 50
+            }
+
+            displayColumn COBRANCA_ID (
+                sequence: 1
+            )
+
+            displayColumn CLIENTE (
+                sequence: 2
+            )
+
+            displayColumn COMPETENCIA (
+                sequence: 3
+            )
+
+            displayColumn DESCRICAO (
+                sequence: 4
+            )
+
+            displayColumn VALOR (
+                sequence: 5
+            )
+
+            displayColumn VENCIMENTO (
+                sequence: 6
+            )
+
+            displayColumn MEIO (
+                sequence: 7
+            )
+
+            displayColumn FORMA (
+                sequence: 8
+            )
+
+            displayColumn SITUACAO (
+                sequence: 9
+            )
+
+            displayColumn PAGO_EM (
+                sequence: 10
+            )
+
+            displayColumn VALOR_PAGO (
+                sequence: 11
+            )
+
+            sort (
+                column: VENCIMENTO
+                sort {
+                    sequence: 1
+                    direction: desc
+                }
+            )
+
+        )
+    )
+
+    button nova-avulsa (
+        buttonName: CREATE
+        label: Nova cobrança avulsa
+        layout {
+            sequence: 10
+            region: @cobrancas
+            slot: rightOfInteractiveReportSearchBar
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 146
+                clearCache: 146
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    dynamicAction refresh-after-dialog (
+        name: Atualizar após fechar o diálogo
+        execution {
+            sequence: 10
+        }
+        when {
+            event: apexafterclosedialog
+            selectionType: region
+            region: @cobrancas
+        }
+        action refresh-cobrancas (
+            action: refresh
+            affectedElements {
+                selectionType: region
+                region: @cobrancas
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    process gerar (
+        name: Gerar o mês
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Uma cobrança por contrato ativo; as que já existem ficam como estão.
+                declare
+                    l_qtd number;
+                begin
+                    l_qtd := pkg_honorario.gerar_competencia(to_date(:P144_COMPETENCIA, 'YYYY-MM-DD'), nvl(:P144_EMITIR, 'S') = 'S');
+                    apex_application.g_print_success_message :=
+                        case l_qtd when 0 then 'Nenhuma cobrança nova: o mês já estava gerado ou não há contrato ativo nele.'
+                                   when 1 then '1 cobrança gerada.'
+                                   else l_qtd || ' cobranças geradas.' end;
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 4622406854
+        }
+        serverSideCondition {
+            whenButtonPressed: @gerar
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    branch voltar (
+        name: Voltar para as cobranças
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 144
+            }
+        }
+    )
+
+)

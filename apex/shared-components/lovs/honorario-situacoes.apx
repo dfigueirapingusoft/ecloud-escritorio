@@ -1,0 +1,49 @@
+lov honorario-situacoes (
+    name: HONORARIO_SITUACOES
+    source {
+        location: staticValues
+    }
+
+    entry honorario-situacoes-1 (
+        sequence: 1
+        display: A emitir
+        return: A_EMITIR
+    )
+
+    entry honorario-situacoes-2 (
+        sequence: 2
+        display: Em aberto
+        return: PENDENTE
+    )
+
+    entry honorario-situacoes-3 (
+        sequence: 3
+        display: Pago
+        return: PAGO
+    )
+
+    entry honorario-situacoes-4 (
+        sequence: 4
+        display: Vencido
+        return: VENCIDO
+    )
+
+    entry honorario-situacoes-5 (
+        sequence: 5
+        display: Cancelado
+        return: CANCELADO
+    )
+
+    entry honorario-situacoes-6 (
+        sequence: 6
+        display: Estornado
+        return: ESTORNADO
+    )
+
+    entry honorario-situacoes-7 (
+        sequence: 7
+        display: Erro na emissão
+        return: ERRO_EMISSAO
+    )
+
+)

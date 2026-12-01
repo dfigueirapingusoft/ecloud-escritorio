@@ -604,4 +604,59 @@ breadcrumb breadcrumb (
         }
     )
 
+    entry contas-cobranca (
+        name: Contas de cobrança
+        pageNumber: 140
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 140
+            }
+        }
+    )
+
+    entry contratos-honorarios (
+        name: Contratos de honorários
+        pageNumber: 142
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 142
+            }
+        }
+    )
+
+    entry cobrancas-honorarios (
+        name: Cobranças de honorários
+        pageNumber: 144
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 144
+            }
+        }
+    )
+
+    entry cobranca-honorarios (
+        name: Cobrança &P145_COBRANCA_ID.
+        pageNumber: 145
+        appearance {
+            parentEntry: @cobrancas-honorarios
+        }
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 145
+            }
+        }
+    )
+
 )

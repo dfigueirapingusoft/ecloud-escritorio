@@ -1,0 +1,1168 @@
+page 145 (
+    name: Cobrança de honorários
+    alias: COBRANCA-HONORARIOS
+    title: Cobrança &P145_COBRANCA_ID.
+    pageGroup: @honorarios
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region resumo (
+        name: Cobrança &P145_COBRANCA_ID.
+        type: staticContent
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P145_COBRANCA_ID (
+        type: hidden
+        layout {
+            sequence: 1
+            region: @resumo
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P145_SIT (
+        type: hidden
+        layout {
+            sequence: 2
+            region: @resumo
+            slot: regionBody
+        }
+    )
+
+    pageItem P145_MEIO_COD (
+        type: hidden
+        layout {
+            sequence: 3
+            region: @resumo
+            slot: regionBody
+        }
+    )
+
+    pageItem P145_BAIXA_MANUAL (
+        type: hidden
+        layout {
+            sequence: 4
+            region: @resumo
+            slot: regionBody
+        }
+    )
+
+    pageItem P145_CLIENTE (
+        type: displayOnly
+        label {
+            label: Cliente
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @resumo
+            slot: regionBody
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P145_DESCRICAO (
+        type: displayOnly
+        label {
+            label: Descrição
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 6
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P145_VALOR (
+        type: displayOnly
+        label {
+            label: Valor
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @resumo
+            slot: regionBody
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P145_VENCIMENTO (
+        type: displayOnly
+        label {
+            label: Vencimento
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P145_MEIO (
+        type: displayOnly
+        label {
+            label: Meio e forma
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P145_SITUACAO (
+        type: displayOnly
+        label {
+            label: Situação
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @resumo
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+    )
+
+    pageItem P145_PAGAMENTO (
+        type: displayOnly
+        label {
+            label: Pagamento
+            alignment: right
+        }
+        layout {
+            sequence: 70
+            region: @resumo
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_PAGAMENTO
+        }
+    )
+
+    pageItem P145_MENSAGEM (
+        type: displayOnly
+        label {
+            label: Mensagem do provedor
+            alignment: right
+        }
+        layout {
+            sequence: 80
+            region: @resumo
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_MENSAGEM
+        }
+    )
+
+    region pagar (
+        name: Como o cliente paga
+        type: staticContent
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT in ('PENDENTE', 'VENCIDO')
+        }
+    )
+
+    pageItem P145_PIX_QR (
+        type: qrCode
+        label {
+            label: QR Code do Pix
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @pagar
+            slot: regionBody
+            columnSpan: 4
+        }
+        appearance {
+            template: @/optional-above
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        qrCode {
+            size: medium
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_PIX_COPIA_COLA
+        }
+    )
+
+    pageItem P145_PIX_COPIA_COLA (
+        type: textarea
+        label {
+            label: Pix copia e cola
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @pagar
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 8
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            resizable: false
+        }
+        advanced {
+            customAttributes: readonly
+        }
+        help {
+            inlineHelpText: Mande para o cliente pelo WhatsApp ou e-mail (Copiar Pix).
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_PIX_COPIA_COLA
+        }
+    )
+
+    pageItem P145_LINHA_DIGITAVEL (
+        type: displayOnly
+        label {
+            label: Linha digitável do boleto
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @pagar
+            slot: regionBody
+            columnSpan: 8
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_LINHA_DIGITAVEL
+        }
+    )
+
+    pageItem P145_URL_PAGAMENTO (
+        type: hidden
+        layout {
+            sequence: 40
+            region: @pagar
+            slot: regionBody
+        }
+    )
+
+    button copiar-pix (
+        buttonName: COPIAR_PIX
+        label: Copiar Pix
+        layout {
+            sequence: 10
+            region: @pagar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_PIX_COPIA_COLA
+        }
+    )
+
+    button copiar-linha (
+        buttonName: COPIAR_LINHA
+        label: Copiar linha digitável
+        layout {
+            sequence: 20
+            region: @pagar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_LINHA_DIGITAVEL
+        }
+    )
+
+    button abrir-pagamento (
+        buttonName: ABRIR_PAGAMENTO
+        label: Abrir boleto ou link
+        layout {
+            sequence: 30
+            region: @pagar
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P145_URL_PAGAMENTO
+        }
+    )
+
+    region acoes (
+        name: Ações
+        type: staticContent
+        layout {
+            sequence: 40
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT <> 'CANCELADO'
+        }
+    )
+
+    pageItem P145_MOTIVO (
+        type: textarea
+        label {
+            label: Motivo (para cancelar ou desfazer a baixa)
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @acoes
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 1000
+        }
+        sessionState {
+            storage: request
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT not in ('ESTORNADO') and (:P145_SIT <> 'PAGO' or :P145_BAIXA_MANUAL = 'S')
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button cancelar (
+        buttonName: CANCELAR
+        label: Cancelar cobrança
+        layout {
+            sequence: 10
+            region: @acoes
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Cancelar esta cobrança? Na Stone e no Asaas ela também é cancelada.
+            style: danger
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT not in ('PAGO', 'ESTORNADO', 'CANCELADO')
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button desfazer-baixa (
+        buttonName: DESFAZER_BAIXA
+        label: Desfazer a baixa
+        layout {
+            sequence: 20
+            region: @acoes
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Desfazer a baixa manual? A cobrança volta a ficar em aberto.
+            style: danger
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT = 'PAGO' and :P145_BAIXA_MANUAL = 'S'
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button atualizar (
+        buttonName: ATUALIZAR
+        label: Atualizar situação
+        layout {
+            sequence: 30
+            region: @acoes
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT in ('PENDENTE', 'VENCIDO')
+        }
+    )
+
+    button emitir (
+        buttonName: EMITIR
+        label: Emitir no provedor
+        layout {
+            sequence: 40
+            region: @acoes
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT in ('A_EMITIR', 'ERRO_EMISSAO') and :P145_MEIO_COD <> 'PIX_ESTATICO'
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    region baixa (
+        name: Dar baixa (pagamento recebido fora do Ecloud)
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>A baixa só marca a cobrança como paga no Ecloud. Na Stone e no Asaas o boleto ou o Pix continua pagável:
+                se o cliente pagou por fora, cancele também no painel do provedor.</p>
+                ```
+        }
+        layout {
+            sequence: 50
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: expression
+            plsqlExpression: :P145_SIT in ('A_EMITIR', 'PENDENTE', 'VENCIDO', 'ERRO_EMISSAO')
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    pageItem P145_PAGO_EM (
+        type: datePicker
+        label {
+            label: Pago em
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @baixa
+            slot: regionBody
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        default {
+            type: expression
+            plsqlExpression: trunc(current_date)
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P145_VALOR_PAGO (
+        type: numberField
+        label {
+            label: Valor recebido (R$)
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @baixa
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            minValue: 0.01
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P145_FORMA_PAGAMENTO (
+        type: selectList
+        label {
+            label: Forma
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @baixa
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @honorario-formas-pagamento
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: PIX
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    pageItem P145_OBSERVACAO (
+        type: textField
+        label {
+            label: Observação
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @baixa
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 1000
+        }
+        sessionState {
+            storage: request
+        }
+    )
+
+    button dar-baixa (
+        buttonName: DAR_BAIXA
+        label: Dar baixa
+        layout {
+            sequence: 10
+            region: @baixa
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    region linha-do-tempo (
+        name: Linha do tempo
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select cast(e.criado_em as date) as quando,
+                       case e.tipo
+                           when 'GERADA' then 'Gerada'
+                           when 'EMITIDA' then 'Emitida no provedor'
+                           when 'ERRO_EMISSAO' then 'Erro na emissão'
+                           when 'AVISO' then 'Aviso do provedor'
+                           when 'CONSULTA' then 'Consulta ao provedor'
+                           when 'SITUACAO' then 'Situação'
+                           when 'BAIXA_MANUAL' then 'Baixa manual'
+                           when 'BAIXA_DESFEITA' then 'Baixa desfeita'
+                           when 'CANCELADA' then 'Cancelada'
+                           when 'CLIENTE_AVISADO' then 'Cliente avisado'
+                           else e.tipo
+                       end as evento,
+                       pkg_honorario.situacao_label(e.situacao_de) as de,
+                       pkg_honorario.situacao_label(e.situacao_para) as para,
+                       e.texto,
+                       e.autor
+                  from honorario_evento e
+                 where e.cobranca_id = :P145_COBRANCA_ID
+                 order by e.criado_em desc, e.evento_id desc
+                ```
+            pageItemsToSubmit: P145_COBRANCA_ID
+        }
+        layout {
+            sequence: 60
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        reportLayout {
+            numberOfRows: 100
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--altRowsDefault
+            ]
+        }
+        messages {
+            whenNoDataFound: Sem eventos.
+        }
+
+        column QUANDO (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Quando
+            }
+            layout {
+                sequence: 1
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+        )
+
+        column EVENTO (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Evento
+            }
+            layout {
+                sequence: 2
+            }
+        )
+
+        column DE (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: De
+            }
+            layout {
+                sequence: 3
+            }
+        )
+
+        column PARA (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Para
+            }
+            layout {
+                sequence: 4
+            }
+        )
+
+        column TEXTO (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Detalhe
+            }
+            layout {
+                sequence: 5
+            }
+        )
+
+        column AUTOR (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Por
+            }
+            layout {
+                sequence: 6
+            }
+        )
+
+    )
+
+    dynamicAction copiar-pix (
+        name: Copiar o Pix
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @copiar-pix
+        }
+        action copiar-pix-js (
+            action: executeJsCode
+            settings {
+                jsCode: navigator.clipboard.writeText(apex.item("P145_PIX_COPIA_COLA").getValue()).then(function () { apex.message.showPageSuccess("Pix copiado."); });
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    dynamicAction copiar-linha (
+        name: Copiar a linha digitável
+        execution {
+            sequence: 20
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @copiar-linha
+        }
+        action copiar-linha-js (
+            action: executeJsCode
+            settings {
+                jsCode: navigator.clipboard.writeText(apex.item("P145_LINHA_DIGITAVEL").getValue()).then(function () { apex.message.showPageSuccess("Linha digitável copiada."); });
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    dynamicAction abrir-pagamento (
+        name: Abrir o boleto ou link
+        execution {
+            sequence: 30
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @abrir-pagamento
+        }
+        action abrir-pagamento-js (
+            action: executeJsCode
+            settings {
+                jsCode: window.open(apex.item("P145_URL_PAGAMENTO").getValue(), "_blank", "noopener");
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    process carregar (
+        name: Carregar a cobrança
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Resumo da cobrança (o VPD limita ao escritório da sessão).
+                for b in (select b.*, c.razao_social as cliente_nome
+                            from honorario_cobranca b
+                            join cliente c on c.cliente_id = b.cliente_id
+                           where b.cobranca_id = :P145_COBRANCA_ID)
+                loop
+                    :P145_SIT          := b.situacao;
+                    :P145_MEIO_COD     := b.meio;
+                    :P145_BAIXA_MANUAL := b.baixa_manual;
+                    :P145_CLIENTE      := b.cliente_nome;
+                    :P145_DESCRICAO    := b.descricao;
+                    :P145_VALOR        := to_char(b.valor, 'FML999G999G999G990D00');
+                    :P145_VENCIMENTO   := to_char(b.vencimento, 'DD/MM/YYYY');
+                    :P145_MEIO         := case b.meio when 'PIX_ESTATICO' then 'Pix (chave do escritório)'
+                                                      else initcap(b.meio) || ' · '
+                                                           || case b.forma when 'BOLETO' then 'boleto' when 'LINK' then 'link de pagamento' else 'Pix' end end;
+                    :P145_SITUACAO     := pkg_honorario.situacao_label(b.situacao);
+                    :P145_PAGAMENTO    := case when b.pago_em is not null then
+                                              to_char(b.valor_pago, 'FML999G999G999G990D00') || ' em ' || to_char(b.pago_em, 'DD/MM/YYYY')
+                                              || case when b.taxa is not null then ' (taxa ' || to_char(b.taxa, 'FML999G999G990D00')
+                                                                               || ', líquido ' || to_char(b.valor_liquido, 'FML999G999G999G990D00') || ')' end
+                                              || case when b.forma_pagamento is not null then ' · ' || lower(replace(b.forma_pagamento, '_', ' ')) end
+                                              || case when b.baixa_manual = 'S' then ' · baixa manual por ' || b.baixa_por
+                                                                                     || case when b.baixa_observacao is not null then ': ' || b.baixa_observacao end end
+                                          end;
+                    :P145_MENSAGEM     := case when b.situacao = 'ERRO_EMISSAO' then b.mensagem_erro
+                                               when b.situacao = 'CANCELADO' then 'Cancelada: ' || b.motivo_cancelamento end;
+                    :P145_PIX_COPIA_COLA  := case when b.meio = 'PIX_ESTATICO' then pkg_honorario.pix_copia_cola(b.cobranca_id)
+                                                  else b.pix_copia_cola end;
+                    :P145_PIX_QR          := :P145_PIX_COPIA_COLA;
+                    :P145_LINHA_DIGITAVEL := b.linha_digitavel;
+                    :P145_URL_PAGAMENTO   := b.url_pagamento;
+                    :P145_VALOR_PAGO      := b.valor;
+                end loop;
+                if :P145_SIT is null then
+                    raise_application_error(-20214, 'Cobrança não encontrada.');
+                end if;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 7659652736
+        }
+    )
+
+    process emitir (
+        name: Emitir no provedor
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.emitir(:P145_COBRANCA_ID);
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 8968479832
+        }
+        successMessage {
+            successMessage: Emissão feita. Se o provedor recusou, a mensagem aparece no resumo.
+        }
+        serverSideCondition {
+            whenButtonPressed: @emitir
+        }
+    )
+
+    process atualizar (
+        name: Atualizar a situação
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.atualizar(:P145_COBRANCA_ID);
+                ```
+        }
+        execution {
+            sequence: 20
+        }
+        advanced {
+            executionMappingIdentifier: 4374062756
+        }
+        successMessage {
+            successMessage: Situação atualizada.
+        }
+        serverSideCondition {
+            whenButtonPressed: @atualizar
+        }
+    )
+
+    process cancelar (
+        name: Cancelar a cobrança
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.cancelar(:P145_COBRANCA_ID, :P145_MOTIVO);
+                ```
+        }
+        execution {
+            sequence: 30
+        }
+        advanced {
+            executionMappingIdentifier: 6147442906
+        }
+        successMessage {
+            successMessage: Cobrança cancelada.
+        }
+        serverSideCondition {
+            whenButtonPressed: @cancelar
+        }
+    )
+
+    process desfazer-baixa (
+        name: Desfazer a baixa
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.desfazer_baixa(:P145_COBRANCA_ID, :P145_MOTIVO);
+                ```
+        }
+        execution {
+            sequence: 40
+        }
+        advanced {
+            executionMappingIdentifier: 8147178428
+        }
+        successMessage {
+            successMessage: Baixa desfeita.
+        }
+        serverSideCondition {
+            whenButtonPressed: @desfazer-baixa
+        }
+    )
+
+    process dar-baixa (
+        name: Dar baixa
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_honorario.dar_baixa(
+                    p_cobranca_id => :P145_COBRANCA_ID,
+                    p_pago_em     => to_date(:P145_PAGO_EM, 'DD/MM/YYYY'),
+                    p_valor_pago  => to_number(:P145_VALOR_PAGO),
+                    p_forma       => :P145_FORMA_PAGAMENTO,
+                    p_observacao  => :P145_OBSERVACAO);
+                ```
+        }
+        execution {
+            sequence: 50
+        }
+        advanced {
+            executionMappingIdentifier: 8139791828
+        }
+        successMessage {
+            successMessage: Baixa registrada.
+        }
+        serverSideCondition {
+            whenButtonPressed: @dar-baixa
+        }
+    )
+
+    branch voltar (
+        name: Voltar para a cobrança
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 145
+                items: {
+                    P145_COBRANCA_ID: &P145_COBRANCA_ID.
+                }
+            }
+        }
+    )
+
+)

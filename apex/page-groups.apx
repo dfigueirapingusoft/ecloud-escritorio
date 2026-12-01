@@ -29,3 +29,7 @@ pageGroup nfsen (
 pageGroup protocolo (
     name: Protocolo
 )
+
+pageGroup honorarios (
+    name: Honorários
+)

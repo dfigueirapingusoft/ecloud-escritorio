@@ -1,0 +1,25 @@
+lov honorario-meios (
+    name: HONORARIO_MEIOS
+    source {
+        location: staticValues
+    }
+
+    entry honorario-meios-1 (
+        sequence: 1
+        display: Pix (chave do escritório)
+        return: PIX_ESTATICO
+    )
+
+    entry honorario-meios-2 (
+        sequence: 2
+        display: Stone
+        return: STONE
+    )
+
+    entry honorario-meios-3 (
+        sequence: 3
+        display: Asaas
+        return: ASAAS
+    )
+
+)

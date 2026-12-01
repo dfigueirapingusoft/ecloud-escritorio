@@ -190,7 +190,7 @@ vez de carteiras por escritório no banco.
 |---|---|---|
 | 1 (esta) | DDL, VPD, contratos Asaas/Stone/Pix, specs, plano | `fase1_vpd.sql`, `validar_contratos.py` |
 | 2 (feita) | bodies `06i_pacotes_body_honorarios.sql` (`PKG_PIX_BRCODE`, `PKG_HON_ASAAS`, `PKG_HON_STONE`, `PKG_HONORARIO`), handler ORDS dos avisos, jobs | `fase2_honorarios.sql` sem HTTP (respostas do contrato, BR Code do exemplo oficial com CRC `1D3D`) e `fase2_honorarios_integracao.sql` no sandbox do Asaas e com chave `sk_test_` da Stone |
-| 3 | páginas APEXlang 26.2: chave Pix na página do escritório; Contas de cobrança (só ADMINISTRADOR); Contratos de honorários (relatório + formulário modal); Cobranças (painel do mês com filtros, Gerar competência, Emitir, Atualizar, Cancelar, Dar baixa, copiar Pix, abrir boleto/link); faixa de honorários na página do cliente. Páginas 140 a 146 | `apexlang-compile` até "Validation successful", verificadores do repositório |
+| 3 (feita) | páginas APEXlang 26.2: chave Pix na página do escritório; Contas de cobrança (só ADMINISTRADOR); Contratos de honorários (relatório + formulário modal); Cobranças (painel do mês com filtros, Gerar competência, Emitir, Atualizar, Cancelar, Dar baixa, copiar Pix, abrir boleto/link); faixa de honorários na página do cliente. Páginas 140 a 146 | `apexlang-compile` até "Validation successful", verificadores do repositório |
 | 4 | deploy (só com pedido e ambiente informados) | roteiro em `docs/03-deploy.md` |
 | depois | BTG (`PKG_HON_BTG`, app da plataforma + Conectar BTG, contrato a partir da documentação já lida) e C6 (`PKG_HON_C6`) quando houver documentação | |
 
@@ -242,7 +242,26 @@ Limites conhecidos (para a página da fase 3 avisar):
   para conferir no painel antes de emitir de novo (o contrato não traz busca
   por `externalReference`).
 
-## 11. Pendências dos contratos
+## 11. Fase 3: como ficou
+
+* Páginas 140 a 146 no grupo **Honorários** do menu (Cobranças, Contratos,
+  Contas de cobrança) e faixa de honorários na página 21 (cliente). Lista
+  completa em `docs/02-app-apex.md`.
+* **Chave Pix na página 140, não na 11:** a página 11 (Escritórios) é só do
+  administrador da plataforma; quem cadastra a chave é o administrador do
+  escritório, que já cuida das contas. O UPDATE em `ESCRITORIO` passa pelo
+  VPD (só o próprio escritório) e pelo trigger que normaliza a chave.
+* QR Code do Pix pelo item nativo `qrCode` do APEX a partir do copia e cola
+  (vale para o Pix estático, a Stone e o Asaas).
+* Perfis: Assistente vê contratos e cobranças e pode **Atualizar situação**;
+  gerar, emitir, cancelar, dar e desfazer baixa e gravar contrato são do
+  Contador ou Administrador; contas e chave Pix só do Administrador (os
+  pacotes conferem de novo com `exigir`).
+* Ficou de fora: aviso ao cliente por e-mail/WhatsApp com o Pix ou o link
+  (precisa de modelo de mensagem e da fila de avisos) e as cobranças no
+  portal do cliente (seção 9).
+
+## 12. Pendências dos contratos
 
 * Asaas: schema da resposta de `GET /payments/{id}` e enum completo de
   status vêm do Mecânico VIP (em produção), não da página oficial; conferir

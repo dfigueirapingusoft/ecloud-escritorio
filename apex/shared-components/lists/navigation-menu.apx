@@ -777,4 +777,96 @@ list navigation-menu (
         }
     )
 
+    entry honorarios (
+        label: Honorários
+        icon {
+            imageIconCssClasses: fa-money
+        }
+        layout {
+            sequence: 27
+        }
+        link {
+            target: {
+                type: url
+                url: #
+            }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
+    )
+
+    entry cobrancas-honorarios (
+        label: Cobranças
+        icon {
+            imageIconCssClasses: fa-credit-card
+        }
+        layout {
+            sequence: 270
+            parentEntry: @honorarios
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                144
+                145
+                146
+            ]
+        }
+        link {
+            target: {
+                page: 144
+            }
+        }
+    )
+
+    entry contratos-honorarios (
+        label: Contratos
+        icon {
+            imageIconCssClasses: fa-file-text-o
+        }
+        layout {
+            sequence: 275
+            parentEntry: @honorarios
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                142
+                143
+            ]
+        }
+        link {
+            target: {
+                page: 142
+            }
+        }
+    )
+
+    entry contas-cobranca (
+        label: Contas de cobrança
+        icon {
+            imageIconCssClasses: fa-bank
+        }
+        layout {
+            sequence: 280
+            parentEntry: @honorarios
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                140
+                141
+            ]
+        }
+        link {
+            target: {
+                page: 140
+            }
+        }
+        security {
+            authorizationScheme: @administrador
+        }
+    )
+
 )

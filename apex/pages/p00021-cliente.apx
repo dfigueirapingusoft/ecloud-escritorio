@@ -899,6 +899,76 @@ page 21 (
         }
     )
 
+    region honorarios (
+        name: Honorários
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                -- Faixa de honorários do cliente: contratos ativos e cobranças em aberto.
+                declare
+                    l_html   clob;
+                    l_itens  clob;
+                    l_qtd    number;
+                    l_total  number;
+                    l_venc   number;
+                    l_ultimo varchar2(200);
+                    function e(p in varchar2) return varchar2 is begin return apex_escape.html(p); end;
+                    function brl(p in number) return varchar2 is
+                    begin
+                        return to_char(p, 'FML999G999G999G990D00');
+                    end;
+                begin
+                    for t in (select descricao, valor, dia_vencimento, meio
+                                from honorario_contrato
+                               where cliente_id = :P21_CLIENTE_ID
+                                 and situacao = 'ATIVO'
+                               order by contrato_id)
+                    loop
+                        l_itens := l_itens || '<li>' || e(t.descricao) || ': ' || e(brl(t.valor)) || ' por mês, vence dia '
+                                   || t.dia_vencimento || ' ('
+                                   || e(case t.meio when 'PIX_ESTATICO' then 'Pix' else initcap(t.meio) end) || ')</li>';
+                    end loop;
+                    select count(*), sum(valor), count(case when situacao = 'VENCIDO' then 1 end)
+                      into l_qtd, l_total, l_venc
+                      from honorario_cobranca
+                     where cliente_id = :P21_CLIENTE_ID
+                       and situacao in ('A_EMITIR', 'PENDENTE', 'VENCIDO', 'ERRO_EMISSAO');
+                    select max(to_char(valor_pago, 'FML999G999G999G990D00') || ' em ' || to_char(pago_em, 'DD/MM/YYYY')) keep (dense_rank last order by pago_em, cobranca_id)
+                      into l_ultimo
+                      from honorario_cobranca
+                     where cliente_id = :P21_CLIENTE_ID
+                       and situacao = 'PAGO';
+                    l_html := '<div class="ecl-honorario-cliente">'
+                        || case when l_itens is not null then '<ul>' || l_itens || '</ul>'
+                                else '<p>Sem contrato de honorários ativo.</p>' end
+                        || '<p>Em aberto: ' || case when l_qtd = 0 then 'nada'
+                                                    else l_qtd || ' cobrança(s), ' || e(brl(l_total))
+                                                         || case when l_venc > 0 then ' (' || l_venc || ' vencida(s))' end end
+                        || case when l_ultimo is not null then ' · Último pagamento: ' || e(l_ultimo) end
+                        || ' · <a href="' || e(apex_page.get_url(p_page => 144)) || '" target="_top">Ver cobranças</a></p>'
+                        || '</div>';
+                    return l_html;
+                end;
+                ```
+        }
+        layout {
+            sequence: 25
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P21_CLIENTE_ID
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
+    )
+
     region portal (
         name: Acesso ao portal
         type: staticContent

@@ -1,0 +1,744 @@
+page 143 (
+    name: Contrato de honorários
+    alias: CONTRATO-HONORARIOS
+    title: Contrato de honorários
+    pageGroup: @honorarios
+    appearance {
+        pageMode: modalDialog
+        dialogTemplate: @/modal-dialog
+        templateOptions: #DEFAULT#
+    }
+    dialog {
+        chained: false
+        resizable: false
+        width: 800
+    }
+    javaScript {
+        functionAndGlobalVariableDeclaration:
+            ```javascript
+            // Pix estático não usa conta nem forma (é sempre Pix com a chave do escritório).
+            var ecContrato = {
+                aplicarMeio: function () {
+                    var pix = apex.item("P143_MEIO").getValue() === "PIX_ESTATICO";
+                    ["P143_CONTA_ID", "P143_FORMA"].forEach(function (i) { pix ? apex.item(i).hide() : apex.item(i).show(); });
+                }
+            };
+            ```
+        executeWhenPageLoads:
+            ```javascript
+            ecContrato.aplicarMeio();
+            apex.jQuery("#P143_MEIO").on("change", ecContrato.aplicarMeio);
+            ```
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+
+    region buttons (
+        name: Botões
+        type: staticContent
+        layout {
+            sequence: 90
+            slot: dialogFooter
+        }
+        appearance {
+            template: @/buttons-container
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region contrato (
+        name: Contrato
+        type: form
+        source {
+            location: localDatabase
+            tableName: HONORARIO_CONTRATO
+        }
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        edit {
+            enabled: true
+            allowedOperations: [
+                add
+                update
+                delete
+            ]
+        }
+    )
+
+    pageItem P143_CONTRATO_ID (
+        type: hidden
+        layout {
+            sequence: 1
+            region: @contrato
+            slot: regionBody
+        }
+        source {
+            formRegion: @contrato
+            column: CONTRATO_ID
+            dataType: number
+            primaryKey: true
+        }
+        security {
+            sessionStateProtection: checksumRequiredSessionLevel
+        }
+    )
+
+    pageItem P143_CLIENTE_ID (
+        type: selectList
+        label {
+            label: Cliente
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @contrato
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: sharedComponent
+            lov: @clientes
+            displayNullValue: true
+            nullDisplayValue: - Escolha o cliente -
+        }
+        source {
+            formRegion: @contrato
+            column: CLIENTE_ID
+            dataType: number
+        }
+    )
+
+    pageItem P143_DESCRICAO (
+        type: textField
+        label {
+            label: Descrição na cobrança
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @contrato
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+            maxLength: 200
+        }
+        default {
+            type: static
+            staticValue: Honorários contábeis
+        }
+        help {
+            inlineHelpText: O Ecloud acrescenta o mês (ex.: Honorários contábeis - 03/2027).
+        }
+        source {
+            formRegion: @contrato
+            column: DESCRICAO
+            dataType: varchar2
+        }
+    )
+
+    pageItem P143_VALOR (
+        type: numberField
+        label {
+            label: Valor mensal (R$)
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @contrato
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        settings {
+            minValue: 0.01
+        }
+        source {
+            formRegion: @contrato
+            column: VALOR
+            dataType: number
+        }
+    )
+
+    pageItem P143_DIA_VENCIMENTO (
+        type: numberField
+        label {
+            label: Dia do vencimento
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @contrato
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        settings {
+            minValue: 1
+            maxValue: 28
+        }
+        default {
+            type: static
+            staticValue: 10
+        }
+        source {
+            formRegion: @contrato
+            column: DIA_VENCIMENTO
+            dataType: number
+        }
+    )
+
+    pageItem P143_SITUACAO (
+        type: selectList
+        label {
+            label: Situação
+            alignment: right
+        }
+        layout {
+            sequence: 50
+            region: @contrato
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: sharedComponent
+            lov: @honorario-contrato-situacoes
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: ATIVO
+        }
+        source {
+            formRegion: @contrato
+            column: SITUACAO
+            dataType: varchar2
+        }
+    )
+
+    pageItem P143_MEIO (
+        type: selectList
+        label {
+            label: Meio de cobrança
+            alignment: right
+        }
+        layout {
+            sequence: 60
+            region: @contrato
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        lov {
+            type: sharedComponent
+            lov: @honorario-meios
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: PIX_ESTATICO
+        }
+        source {
+            formRegion: @contrato
+            column: MEIO
+            dataType: varchar2
+        }
+    )
+
+    pageItem P143_CONTA_ID (
+        type: selectList
+        label {
+            label: Conta do provedor
+            alignment: right
+        }
+        layout {
+            sequence: 70
+            region: @contrato
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select case ambiente when 'SANDBOX' then 'Sandbox' else 'Produção' end
+                       || case when apelido is not null then ' · ' || apelido end
+                       || case when padrao = 'S' then ' (padrão)' end as d,
+                       conta_id as r
+                  from honorario_conta
+                 where provedor = :P143_MEIO
+                   and situacao <> 'INATIVA'
+                   and credencial is not null
+                 order by case padrao when 'S' then 0 else 1 end, ambiente
+                ```
+            displayNullValue: true
+            nullDisplayValue: - Conta padrão -
+        }
+        cascadingLov {
+            parentItems: P143_MEIO
+        }
+        source {
+            formRegion: @contrato
+            column: CONTA_ID
+            dataType: number
+        }
+    )
+
+    pageItem P143_FORMA (
+        type: radioGroup
+        label {
+            label: Forma
+            alignment: right
+        }
+        layout {
+            sequence: 80
+            region: @contrato
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @honorario-formas
+            displayNullValue: false
+        }
+        default {
+            type: static
+            staticValue: PIX
+        }
+        source {
+            formRegion: @contrato
+            column: FORMA
+            dataType: varchar2
+        }
+    )
+
+    pageItem P143_COMPETENCIA_INICIO (
+        type: datePicker
+        label {
+            label: Primeiro mês cobrado
+            alignment: right
+        }
+        layout {
+            sequence: 90
+            region: @contrato
+            slot: regionBody
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            valueRequired: true
+        }
+        default {
+            type: expression
+            plsqlExpression: trunc(current_date, 'MM')
+        }
+        help {
+            inlineHelpText: Qualquer dia do mês: vale o mês.
+        }
+        source {
+            formRegion: @contrato
+            column: COMPETENCIA_INICIO
+            dataType: date
+        }
+    )
+
+    pageItem P143_COMPETENCIA_FIM (
+        type: datePicker
+        label {
+            label: Último mês (opcional)
+            alignment: right
+        }
+        layout {
+            sequence: 100
+            region: @contrato
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        help {
+            inlineHelpText: Vazio = sem prazo.
+        }
+        source {
+            formRegion: @contrato
+            column: COMPETENCIA_FIM
+            dataType: date
+        }
+    )
+
+    pageItem P143_GERAR_DIAS_ANTES (
+        type: numberField
+        label {
+            label: Gerar quantos dias antes
+            alignment: right
+        }
+        layout {
+            sequence: 110
+            region: @contrato
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        settings {
+            minValue: 0
+            maxValue: 30
+        }
+        help {
+            inlineHelpText: Vazio = padrão da plataforma (10 dias).
+        }
+        source {
+            formRegion: @contrato
+            column: GERAR_DIAS_ANTES
+            dataType: number
+        }
+    )
+
+    pageItem P143_OBSERVACAO (
+        type: textarea
+        label {
+            label: Observação interna
+            alignment: right
+        }
+        layout {
+            sequence: 120
+            region: @contrato
+            slot: regionBody
+            columnSpan: 12
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 1000
+        }
+        source {
+            formRegion: @contrato
+            column: OBSERVACAO
+            dataType: varchar2
+        }
+    )
+
+    button cancel (
+        buttonName: CANCEL
+        label: Cancelar
+        layout {
+            sequence: 10
+            region: @buttons
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+    )
+
+    button delete (
+        buttonName: DELETE
+        label: Excluir
+        layout {
+            sequence: 20
+            region: @buttons
+            slot: delete
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: [
+                #DEFAULT#
+                t-Button--danger
+                t-Button--simple
+            ]
+        }
+        behavior {
+            executeValidations: false
+            warnOnUnsavedChanges: doNotCheck
+            databaseAction: delete
+            requiresConfirmation: true
+        }
+        confirmation {
+            message: Excluir este contrato? Se ele já gerou cobranças, encerre em vez de excluir.
+            style: danger
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P143_CONTRATO_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button save (
+        buttonName: SAVE
+        label: Salvar alterações
+        layout {
+            sequence: 30
+            region: @buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            databaseAction: update
+        }
+        serverSideCondition {
+            type: itemIsNotNull
+            item: P143_CONTRATO_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    button create (
+        buttonName: CREATE
+        label: Criar
+        layout {
+            sequence: 40
+            region: @buttons
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+            databaseAction: insert
+        }
+        serverSideCondition {
+            type: itemIsNull
+            item: P143_CONTRATO_ID
+        }
+        security {
+            authorizationScheme: @contador-ou-administrador
+        }
+    )
+
+    dynamicAction cancel-dialog (
+        name: Cancelar diálogo
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @cancel
+        }
+        action native-dialog-cancel (
+            action: cancelDialog
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    process initialize-form (
+        name: Inicializar formulário
+        type: formInitialization
+        formRegion: @contrato
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 3604522850
+        }
+    )
+
+    process preparar (
+        name: Conta e forma conforme o meio
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Pix estático: sem conta e sempre Pix. Provedor sem conta escolhida: a conta
+                -- ativa do provedor (a padrão primeiro, produção antes do sandbox).
+                declare
+                    l_conta number;
+                begin
+                    if :P143_MEIO = 'PIX_ESTATICO' then
+                        :P143_CONTA_ID := null;
+                        :P143_FORMA    := 'PIX';
+                    elsif :P143_CONTA_ID is null then
+                        select max(conta_id) keep (dense_rank first order by case padrao when 'S' then 0 else 1 end,
+                                                                             case ambiente when 'PRODUCAO' then 0 else 1 end)
+                          into l_conta
+                          from honorario_conta
+                         where provedor = :P143_MEIO
+                           and situacao <> 'INATIVA'
+                           and credencial is not null;
+                        if l_conta is null then
+                            raise_application_error(-20213, 'Cadastre a conta ' || initcap(:P143_MEIO)
+                                                    || ' do escritório em Contas de cobrança antes de usar este meio.');
+                        end if;
+                        :P143_CONTA_ID := l_conta;
+                    end if;
+                end;
+                ```
+        }
+        execution {
+            sequence: 5
+        }
+        advanced {
+            executionMappingIdentifier: 2262997060
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: CREATE,SAVE
+        }
+    )
+
+    process process-form (
+        name: Gravar contrato
+        type: formAutoRowProcessing
+        formRegion: @contrato
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 6733144638
+        }
+    )
+
+    process close-dialog (
+        name: Fechar diálogo
+        type: closeDialog
+        settings {
+            showSuccessMessages: false
+        }
+        execution {
+            sequence: 50
+        }
+        advanced {
+            executionMappingIdentifier: 4460634693
+        }
+        serverSideCondition {
+            type: requestIsContainedInValue
+            value: CREATE,SAVE,DELETE
+        }
+    )
+)

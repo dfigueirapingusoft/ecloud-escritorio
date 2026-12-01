@@ -1,0 +1,555 @@
+page 140 (
+    name: Contas de cobrança
+    alias: CONTAS-COBRANCA
+    title: Contas de cobrança
+    pageGroup: @honorarios
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @administrador
+    }
+
+    region breadcrumb (
+        name: Breadcrumb
+        type: breadcrumb
+        source {
+            breadcrumb: @breadcrumb
+        }
+        layout {
+            sequence: 10
+            slot: breadcrumbBar
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: [
+                #DEFAULT#
+                t-BreadcrumbRegion--useBreadcrumbTitle
+            ]
+        }
+        componentAppearance {
+            breadcrumbTemplate: @/breadcrumb
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region pix (
+        name: Chave Pix do escritório
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Com a chave Pix, o Ecloud monta o copia e cola e o QR Code de cada cobrança (Pix estático, sem taxa).
+                O pagamento cai direto na conta do escritório e a baixa é manual: confira o extrato e use Dar baixa na cobrança
+                (o identificador HON + número da cobrança ajuda a achar o crédito). Deixe a chave vazia para não cobrar por Pix estático.</p>
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P140_PIX_TIPO_CHAVE (
+        type: selectList
+        label {
+            label: Tipo da chave
+            alignment: right
+        }
+        layout {
+            sequence: 10
+            region: @pix
+            slot: regionBody
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        lov {
+            type: sharedComponent
+            lov: @pix-tipos-chave
+            displayNullValue: true
+            nullDisplayValue: - Sem chave Pix -
+        }
+    )
+
+    pageItem P140_PIX_CHAVE (
+        type: textField
+        label {
+            label: Chave Pix
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @pix
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 4
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 77
+        }
+        help {
+            inlineHelpText: CPF e CNPJ com ou sem máscara; telefone com DDD.
+        }
+    )
+
+    pageItem P140_PIX_RECEBEDOR (
+        type: textField
+        label {
+            label: Nome do recebedor
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @pix
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 3
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 25
+        }
+        help {
+            inlineHelpText: Como aparece no aplicativo do banco (até 25 letras).
+        }
+    )
+
+    pageItem P140_PIX_CIDADE (
+        type: textField
+        label {
+            label: Cidade
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @pix
+            slot: regionBody
+            startNewRow: false
+            columnSpan: 2
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 15
+        }
+    )
+
+    button salvar-pix (
+        buttonName: SALVAR_PIX
+        label: Salvar chave Pix
+        layout {
+            sequence: 10
+            region: @pix
+            slot: next
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    region contas (
+        name: Contas nos provedores
+        type: interactiveReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select k.conta_id,
+                       case k.provedor when 'STONE' then 'Stone' when 'ASAAS' then 'Asaas' else k.provedor end as provedor,
+                       case k.ambiente when 'SANDBOX' then 'Sandbox (testes)' else 'Produção' end as ambiente,
+                       k.apelido,
+                       case when k.chave_final is not null then '•••• ' || k.chave_final else 'Sem chave' end as chave,
+                       case k.situacao when 'ATIVA' then 'Ativa' when 'ERRO' then 'Com erro' else 'Inativa' end as situacao,
+                       case k.padrao when 'S' then 'Sim' else 'Não' end as padrao,
+                       case k.aviso_situacao when 'ATIVO' then 'Ligado'
+                                             when 'MANUAL' then 'Cadastrar no painel'
+                                             when 'ERRO' then 'Com erro'
+                                             else 'Pendente' end as aviso,
+                       cast(k.ultimo_teste_em as date) as ultimo_teste_em,
+                       case when k.ultimo_teste_ok = 'S' then 'Conexão conferida.' else k.ultimo_teste_msg end as ultimo_teste
+                  from honorario_conta k
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        link {
+            linkColumn: customTarget
+            target: {
+                page: 141
+                items: {
+                    P141_CONTA_ID: \#CONTA_ID#\
+                }
+                action: resetPagination
+            }
+            linkIcon: <span aria-label="Abrir"><span class="fa fa-edit" aria-hidden="true" title="Abrir"></span></span>
+        }
+        pagination {
+            type: rowRangesXToY
+        }
+        messages {
+            whenNoDataFound: Nenhuma conta cadastrada. Cadastre a conta Stone ou Asaas do escritório para emitir boleto, Pix com baixa automática ou link de pagamento.
+        }
+        actionsMenu {
+            subscription: false
+        }
+
+        column CONTA_ID (
+            type: hidden
+            heading {
+                heading: Conta
+            }
+            layout {
+                sequence: 1
+            }
+            source {
+                dataType: number
+            }
+        )
+
+        column PROVEDOR (
+            type: plainText
+            heading {
+                heading: Provedor
+            }
+            layout {
+                sequence: 2
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column AMBIENTE (
+            type: plainText
+            heading {
+                heading: Ambiente
+            }
+            layout {
+                sequence: 3
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column APELIDO (
+            type: plainText
+            heading {
+                heading: Apelido
+            }
+            layout {
+                sequence: 4
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column CHAVE (
+            type: plainText
+            heading {
+                heading: Chave
+            }
+            layout {
+                sequence: 5
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column SITUACAO (
+            type: plainText
+            heading {
+                heading: Situação
+            }
+            layout {
+                sequence: 6
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column PADRAO (
+            type: plainText
+            heading {
+                heading: Padrão
+            }
+            layout {
+                sequence: 7
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column AVISO (
+            type: plainText
+            heading {
+                heading: Aviso de pagamento
+            }
+            layout {
+                sequence: 8
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        column ULTIMO_TESTE_EM (
+            type: plainText
+            heading {
+                heading: Último teste
+            }
+            layout {
+                sequence: 9
+            }
+            appearance {
+                formatMask: DD/MM/YYYY HH24:MI
+            }
+            source {
+                dataType: date
+            }
+        )
+
+        column ULTIMO_TESTE (
+            type: plainText
+            heading {
+                heading: Resultado do teste
+            }
+            layout {
+                sequence: 10
+            }
+            source {
+                dataType: varchar2
+            }
+        )
+
+        savedReport 1162858892 (
+            visibility: primaryDefault
+            view {
+                rowsPerPage: 50
+            }
+
+            displayColumn PROVEDOR (
+                sequence: 1
+            )
+
+            displayColumn AMBIENTE (
+                sequence: 2
+            )
+
+            displayColumn APELIDO (
+                sequence: 3
+            )
+
+            displayColumn CHAVE (
+                sequence: 4
+            )
+
+            displayColumn SITUACAO (
+                sequence: 5
+            )
+
+            displayColumn PADRAO (
+                sequence: 6
+            )
+
+            displayColumn AVISO (
+                sequence: 7
+            )
+
+            displayColumn ULTIMO_TESTE_EM (
+                sequence: 8
+            )
+
+            displayColumn ULTIMO_TESTE (
+                sequence: 9
+            )
+
+            sort (
+                column: PROVEDOR
+                sort {
+                    sequence: 1
+                    direction: asc
+                }
+            )
+
+        )
+    )
+
+    button nova-conta (
+        buttonName: CREATE
+        label: Nova conta
+        layout {
+            sequence: 10
+            region: @contas
+            slot: rightOfInteractiveReportSearchBar
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 141
+                clearCache: 141
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+    )
+
+    dynamicAction refresh-after-dialog (
+        name: Atualizar após fechar o diálogo
+        execution {
+            sequence: 10
+        }
+        when {
+            event: apexafterclosedialog
+            selectionType: region
+            region: @contas
+        }
+        action refresh-contas (
+            action: refresh
+            affectedElements {
+                selectionType: region
+                region: @contas
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+    )
+
+    process carregar-pix (
+        name: Carregar a chave Pix
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Chave Pix do escritório da sessão (o VPD limita ao próprio escritório).
+                for e in (select pix_tipo_chave, pix_chave, pix_recebedor, pix_cidade
+                            from escritorio
+                           where escritorio_id = pkg_ecloud_ctx.escritorio_id)
+                loop
+                    :P140_PIX_TIPO_CHAVE := e.pix_tipo_chave;
+                    :P140_PIX_CHAVE      := e.pix_chave;
+                    :P140_PIX_RECEBEDOR  := e.pix_recebedor;
+                    :P140_PIX_CIDADE     := e.pix_cidade;
+                end loop;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 1782237213
+        }
+    )
+
+    process salvar-pix (
+        name: Salvar a chave Pix
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Sem chave limpa os quatro campos (o CHECK exige todos ou nenhum); o trigger
+                -- normaliza a chave (CPF/CNPJ sem máscara, telefone com +55, e-mail minúsculo).
+                declare
+                    e_check exception;
+                    pragma exception_init(e_check, -2290);
+                begin
+                    if trim(:P140_PIX_CHAVE) is null then
+                        update escritorio
+                           set pix_tipo_chave = null, pix_chave = null, pix_recebedor = null, pix_cidade = null
+                         where escritorio_id = pkg_ecloud_ctx.escritorio_id;
+                    else
+                        if :P140_PIX_TIPO_CHAVE is null or trim(:P140_PIX_RECEBEDOR) is null or trim(:P140_PIX_CIDADE) is null then
+                            raise_application_error(-20214, 'Informe o tipo da chave, o nome do recebedor e a cidade.');
+                        end if;
+                        update escritorio
+                           set pix_tipo_chave = :P140_PIX_TIPO_CHAVE,
+                               pix_chave      = :P140_PIX_CHAVE,
+                               pix_recebedor  = :P140_PIX_RECEBEDOR,
+                               pix_cidade     = :P140_PIX_CIDADE
+                         where escritorio_id = pkg_ecloud_ctx.escritorio_id;
+                    end if;
+                exception
+                    when e_check then
+                        raise_application_error(-20214, 'A chave Pix não confere com o tipo escolhido (CPF com 11 dígitos, CNPJ com 14, e-mail, telefone ou chave aleatória).');
+                end;
+                ```
+        }
+        execution {
+            sequence: 10
+        }
+        advanced {
+            executionMappingIdentifier: 2557902162
+        }
+        successMessage {
+            successMessage: Chave Pix salva. As próximas cobranças Pix usam esta chave.
+        }
+        serverSideCondition {
+            whenButtonPressed: @salvar-pix
+        }
+    )
+
+    branch voltar (
+        name: Voltar para as contas
+        execution {
+            sequence: 10
+        }
+        behavior {
+            type: pageOrUrl
+            target: {
+                page: 140
+            }
+        }
+    )
+
+)
