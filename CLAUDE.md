@@ -175,5 +175,9 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   sem Web Credential). Município é `codigo_municipio_ibge` (não `codigo_municipio`, que é o da Receita); base
   mensal, sem IE e sem tempo real. Cache `CNPJ_CONSULTA` comum aos escritórios, sem VPD de propósito; regime/CRT
   só sugeridos (MEI -> SIMPLES/4, Simples -> SIMPLES/1, não optante -> REGULAR/3).
+* Honorários (`docs/12-honorarios.md`): credencial de cada conta de cobrança do escritório na Web Credential
+  `HON_<CONTA_ID>`. BTG: APIs de banking só com Authorization Code (sem client credentials, sem mTLS); **um app
+  do Ecloud (plataforma)**, cada escritório autoriza pelo "Conectar BTG" (decisão do Daniel em 01/12/2026).
+  C6: portal bloqueia acesso automatizado, falta documentação.
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).
