@@ -11,6 +11,8 @@ Nenhum endpoint ou campo pode ser usado no código sem estar aqui.
 | `openapi-zapi.json` | Z-API (WhatsApp), só `send-text` | recorte | developer.z-api.io (28/11/2026) e Mecânico VIP (`db/34_mv_tow.sql`) |
 | `openapi-focus-nfsen.json` | Focus NFe v2, NFS-e Nacional (5 métodos) | recorte | versões `.md` das páginas de referência e páginas de campos da Focus (28/11/2026); pendências em `x-pendencias` |
 | `openapi-brasilapi-cnpj.json` | BrasilAPI, consulta de CNPJ (`GET /cnpj/v1/{cnpj}`) | recorte | `pages/docs/doc/cnpj.json` do repositório oficial `github.com/BrasilAPI/BrasilAPI`, branch main (30/11/2026), sem alteração de campos; `ErrorMessage` montado dos exemplos de erro do mesmo arquivo |
+| `openapi-asaas.json` | Asaas API v3, honorários pela conta do escritório | recorte | docs.asaas.com (01/12/2026) e Mecânico VIP (`db/21_mv_billing_api.sql`, em produção); pendências em `x-pendencias` |
+| `pix-brcode-estatico.md` | Pix: BR Code estático (copia e cola) | Manual de Padrões para Iniciação do Pix v2.10.0 | bcb.gov.br (01/12/2026); CRC do exemplo oficial conferido |
 | `exemplos-respostas.txt` | os três | mesmas versões | respostas reais (status, headers e corpo) obtidas chamando os serviços acima |
 
 Repositórios: `github.com/ReceitaFederal/calculadora-rtc-regime-regular`,

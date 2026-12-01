@@ -1,0 +1,862 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Asaas API v3 (recorte usado pelo Ecloud)",
+    "version": "3",
+    "description": "Recorte da API v3 do Asaas com SOMENTE os caminhos e campos que o Ecloud usa para o escritório cobrar honorários dos clientes pela conta Asaas do próprio escritório (PKG_HON_ASAAS). Não é o contrato completo. Cada caminho e schema traz em x-fonte de onde veio: a documentação oficial (docs.asaas.com, lida em 01/12/2026) ou o código do app Mecânico VIP que já cobra em produção com esses campos (db/21_mv_billing_api.sql do repositório mecanico-vip). Valores em reais (number), não em centavos. Autenticação: cabeçalho access_token com a chave da conta do escritório, injetado pela Web Credential HON_<CONTA_ID> (nunca em código ou tabela). Chaves de produção começam com $aact_prod_ e de sandbox com $aact_hmlg_; contas criadas desde 13/06/2024 exigem User-Agent."
+  },
+  "servers": [
+    {
+      "url": "https://api.asaas.com/v3",
+      "description": "Produção (RTC_CONFIG ASAAS_PROD_BASE_URL)"
+    },
+    {
+      "url": "https://api-sandbox.asaas.com/v3",
+      "description": "Sandbox (RTC_CONFIG ASAAS_SBX_BASE_URL)"
+    }
+  ],
+  "security": [
+    {
+      "accessToken": []
+    }
+  ],
+  "x-fonte": [
+    "https://docs.asaas.com/docs/authentication-2",
+    "https://docs.asaas.com/reference/criar-nova-cobranca",
+    "https://docs.asaas.com/docs/cobrancas-via-pix",
+    "https://docs.asaas.com/docs/cobrancas-via-boleto",
+    "https://docs.asaas.com/docs/criar-novo-webhook-pela-api",
+    "https://docs.asaas.com/docs/payment-events",
+    "https://docs.asaas.com/docs/receive-asaas-events-at-your-webhook-endpoint",
+    "https://docs.asaas.com/reference/codigos-http-das-respostas",
+    "https://docs.asaas.com/reference/listar-clientes",
+    "https://docs.asaas.com/reference/recuperar-uma-unica-cobranca",
+    "https://docs.asaas.com/reference/excluir-cobranca",
+    "https://docs.asaas.com/reference/recuperar-saldo-da-conta",
+    "https://docs.asaas.com/reference/obter-linha-digitavel-do-boleto",
+    "https://docs.asaas.com/reference/obter-qr-code-para-pagamentos-via-pix",
+    "https://docs.asaas.com/reference/create-new-customer"
+  ],
+  "x-pendencias": [
+    "A documentação não mostra o schema da resposta de GET /payments/{id} nem o enum completo de status: os campos e valores vêm do Mecânico VIP. Conferir no sandbox na fase 2 (teste de integração).",
+    "Formato da paginação (data[], totalCount, hasMore) de GET /customers e GET /webhooks não confirmado: o Ecloud lê só data[].",
+    "Corpo da resposta de DELETE /payments/{id} e de GET /finance/balance não documentado: o Ecloud não lê.",
+    "Objetos fine, interest e discount de PagamentoInput existem, mas os subcampos não foram confirmados: multa e juros ficam fora da fase 2 (o Asaas aplica a configuração global da conta).",
+    "PUT /webhooks/{id} vem do Mecânico VIP (em produção); a página oficial lida só lista criar e listar."
+  ],
+  "paths": {
+    "/customers": {
+      "get": {
+        "operationId": "listarClientes",
+        "x-fonte": "https://docs.asaas.com/reference/listar-clientes",
+        "parameters": [
+          {
+            "name": "cpfCnpj",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filtrar por CPF ou CNPJ"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaClientes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          }
+        }
+      },
+      "post": {
+        "operationId": "criarCliente",
+        "x-fonte": "https://docs.asaas.com/reference/create-new-customer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClienteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cliente"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          }
+        }
+      }
+    },
+    "/payments": {
+      "post": {
+        "operationId": "criarCobranca",
+        "x-fonte": "https://docs.asaas.com/reference/criar-nova-cobranca",
+        "description": "POST sem idempotência no Asaas: o Ecloud não repete sozinho uma criação que falhou por rede (consulta por externalReference antes de reemitir é pendência da fase 2).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagamentoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagamento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          }
+        }
+      }
+    },
+    "/payments/{id}": {
+      "get": {
+        "operationId": "obterCobranca",
+        "x-fonte": "https://docs.asaas.com/reference/recuperar-uma-unica-cobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "GET com corpo devolve 403.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagamento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          },
+          "404": {
+            "description": "Não encontrado (também quando o id é de outra conta)"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "excluirCobranca",
+        "x-fonte": "https://docs.asaas.com/reference/excluir-cobranca",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Remove a cobrança. Não é estorno de valor já pago. O corpo da resposta não é documentado e o Ecloud não o lê.",
+        "responses": {
+          "200": {
+            "description": "Removida"
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          },
+          "404": {
+            "description": "Não encontrado (também quando o id é de outra conta)"
+          }
+        }
+      }
+    },
+    "/payments/{id}/pixQrCode": {
+      "get": {
+        "operationId": "obterPixQrCode",
+        "x-fonte": "https://docs.asaas.com/reference/obter-qr-code-para-pagamentos-via-pix e https://docs.asaas.com/docs/cobrancas-via-pix",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Vale para PIX, BOLETO e UNDEFINED. O QR expira 12 meses depois do vencimento.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PixQrCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          },
+          "404": {
+            "description": "Não encontrado (também quando o id é de outra conta)"
+          }
+        }
+      }
+    },
+    "/payments/{id}/identificationField": {
+      "get": {
+        "operationId": "obterLinhaDigitavel",
+        "x-fonte": "https://docs.asaas.com/reference/obter-linha-digitavel-do-boleto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Para BOLETO ou UNDEFINED. Reconsultar se valor ou vencimento mudarem (evento PAYMENT_UPDATED).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinhaDigitavel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          },
+          "404": {
+            "description": "Não encontrado (também quando o id é de outra conta)"
+          }
+        }
+      }
+    },
+    "/finance/balance": {
+      "get": {
+        "operationId": "obterSaldo",
+        "x-fonte": "https://docs.asaas.com/reference/recuperar-saldo-da-conta; uso como teste de conexão: mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção (test)",
+        "description": "Usado só para testar a chave (Testar conexão). O corpo não é lido.",
+        "responses": {
+          "200": {
+            "description": "Saldo da conta"
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          }
+        }
+      }
+    },
+    "/webhooks": {
+      "get": {
+        "operationId": "listarWebhooks",
+        "x-fonte": "https://docs.asaas.com/docs/criar-novo-webhook-pela-api (Listar configurações); limit: mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaWebhooks"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          }
+        }
+      },
+      "post": {
+        "operationId": "criarWebhook",
+        "x-fonte": "https://docs.asaas.com/docs/criar-novo-webhook-pela-api",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          }
+        }
+      }
+    },
+    "/webhooks/{id}": {
+      "put": {
+        "operationId": "atualizarWebhook",
+        "x-fonte": "mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Atualiza o webhook da mesma URL (o Asaas aceita até 10 por conta).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro (campo obrigatório, valor inválido, regra da operação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErroAsaas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave ausente, inválida, inativa ou de outro ambiente"
+          },
+          "404": {
+            "description": "Não encontrado (também quando o id é de outra conta)"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "accessToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "access_token"
+      }
+    },
+    "schemas": {
+      "ClienteInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "cpfCnpj": {
+            "type": "string",
+            "description": "CPF ou CNPJ do cliente"
+          },
+          "email": {
+            "type": "string"
+          },
+          "mobilePhone": {
+            "type": "string",
+            "description": "Celular"
+          },
+          "postalCode": {
+            "type": "string",
+            "description": "CEP (só dígitos)"
+          },
+          "addressNumber": {
+            "type": "string",
+            "description": "Número do endereço"
+          },
+          "externalReference": {
+            "type": "string",
+            "description": "Identificador do cliente no sistema (Ecloud: CLIENTE_ID)"
+          },
+          "notificationDisabled": {
+            "type": "boolean",
+            "description": "true desliga as notificações de cobrança do Asaas (quem avisa o cliente é o escritório)"
+          }
+        },
+        "required": [
+          "name",
+          "cpfCnpj"
+        ],
+        "x-fonte": "https://docs.asaas.com/reference/create-new-customer; postalCode e addressNumber: mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção"
+      },
+      "Cliente": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "cus_..."
+          },
+          "name": {
+            "type": "string"
+          },
+          "cpfCnpj": {
+            "type": "string"
+          },
+          "externalReference": {
+            "type": "string"
+          }
+        },
+        "x-fonte": "mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção (customers.create lê id; customers.find lê data[].id)"
+      },
+      "ListaClientes": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cliente"
+            }
+          }
+        },
+        "x-fonte": "https://docs.asaas.com/reference/listar-clientes (filtros cpfCnpj, limit até 100); data[]: mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção"
+      },
+      "PagamentoInput": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "description": "id do cliente no Asaas (cus_...)"
+          },
+          "billingType": {
+            "type": "string",
+            "description": "Forma de pagamento",
+            "enum": [
+              "UNDEFINED",
+              "BOLETO",
+              "CREDIT_CARD",
+              "PIX"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "Valor em reais (não em centavos)"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "Vencimento AAAA-MM-DD",
+            "format": "date"
+          },
+          "description": {
+            "type": "string",
+            "description": "Até 500 caracteres",
+            "maxLength": 500
+          },
+          "externalReference": {
+            "type": "string",
+            "description": "Campo livre para busca (Ecloud: COBRANCA_ID)"
+          }
+        },
+        "required": [
+          "customer",
+          "billingType",
+          "value",
+          "dueDate"
+        ],
+        "x-fonte": "https://docs.asaas.com/reference/criar-nova-cobranca (UNDEFINED deixa o pagador escolher entre as formas habilitadas na conta)"
+      },
+      "Pagamento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "pay_..."
+          },
+          "customer": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Situação da cobrança. Valores tratados pelo Ecloud (os mesmos do Mecânico VIP): RECEIVED, CONFIRMED, RECEIVED_IN_CASH, DUNNING_RECEIVED (pago); OVERDUE (vencido); REFUNDED, REFUND_REQUESTED, REFUND_IN_PROGRESS, CHARGEBACK_REQUESTED, CHARGEBACK_DISPUTE, AWAITING_CHARGEBACK_REVERSAL (estornado); qualquer outro valor = pendente. Ver x-pendencias."
+          },
+          "billingType": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "netValue": {
+            "type": "number",
+            "description": "Valor líquido (value - taxa)"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "paymentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "clientPaymentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "confirmedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoiceUrl": {
+            "type": "string",
+            "description": "Fatura (página de pagamento)"
+          },
+          "bankSlipUrl": {
+            "type": "string",
+            "description": "PDF do boleto"
+          },
+          "externalReference": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "true quando a cobrança foi removida"
+          }
+        },
+        "x-fonte": "mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção (apply_payment, create_charge, fetch_charge). A página de referência de GET /payments/{id} não traz o schema da resposta."
+      },
+      "PixQrCode": {
+        "type": "object",
+        "properties": {
+          "encodedImage": {
+            "type": "string",
+            "description": "Imagem do QR Code em Base64"
+          },
+          "payload": {
+            "type": "string",
+            "description": "Código Pix copia e cola"
+          },
+          "expirationDate": {
+            "type": "string",
+            "description": "Data de expiração do QR Code"
+          }
+        },
+        "x-fonte": "https://docs.asaas.com/docs/cobrancas-via-pix"
+      },
+      "LinhaDigitavel": {
+        "type": "object",
+        "properties": {
+          "identificationField": {
+            "type": "string",
+            "description": "Linha digitável"
+          },
+          "nossoNumero": {
+            "type": "string"
+          },
+          "barCode": {
+            "type": "string",
+            "description": "Código de barras"
+          }
+        },
+        "x-fonte": "https://docs.asaas.com/docs/cobrancas-via-boleto (exemplo de resposta); identificationField: mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção"
+      },
+      "WebhookInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Identifica o Webhook"
+          },
+          "url": {
+            "type": "string",
+            "description": "Endpoint que receberá os eventos"
+          },
+          "email": {
+            "type": "string",
+            "description": "E-mail para comunicações do Webhook"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Webhook ativo"
+          },
+          "interrupted": {
+            "type": "boolean",
+            "description": "Estado da fila de sincronização"
+          },
+          "apiVersion": {
+            "type": "integer",
+            "description": "Versão da API (3)"
+          },
+          "authToken": {
+            "type": "string",
+            "description": "Autentica as notificações recebidas: volta no cabeçalho asaas-access-token. 32 a 255 caracteres, não pode ser uma chave de API do Asaas",
+            "minLength": 32,
+            "maxLength": 255
+          },
+          "sendType": {
+            "type": "string",
+            "description": "SEQUENTIALLY preserva a ordem; NON_SEQUENTIALLY entrega em paralelo",
+            "enum": [
+              "SEQUENTIALLY",
+              "NON_SEQUENTIALLY"
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoPagamento"
+            }
+          }
+        },
+        "x-fonte": "https://docs.asaas.com/docs/criar-novo-webhook-pela-api (até 10 webhooks por conta)"
+      },
+      "Webhook": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "x-fonte": "mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção (setup_webhook lê data[].id, data[].url e id)"
+      },
+      "ListaWebhooks": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Webhook"
+            }
+          }
+        },
+        "x-fonte": "mecanico-vip db/21_mv_billing_api.sql (MV_ASAAS_API), em produção"
+      },
+      "EventoPagamento": {
+        "type": "string",
+        "enum": [
+          "PAYMENT_CREATED",
+          "PAYMENT_AWAITING_RISK_ANALYSIS",
+          "PAYMENT_APPROVED_BY_RISK_ANALYSIS",
+          "PAYMENT_REPROVED_BY_RISK_ANALYSIS",
+          "PAYMENT_AUTHORIZED",
+          "PAYMENT_UPDATED",
+          "PAYMENT_CONFIRMED",
+          "PAYMENT_RECEIVED",
+          "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+          "PAYMENT_ANTICIPATED",
+          "PAYMENT_OVERDUE",
+          "PAYMENT_DELETED",
+          "PAYMENT_RESTORED",
+          "PAYMENT_REFUNDED",
+          "PAYMENT_PARTIALLY_REFUNDED",
+          "PAYMENT_REFUND_IN_PROGRESS",
+          "PAYMENT_REFUND_DENIED",
+          "PAYMENT_RECEIVED_IN_CASH_UNDONE",
+          "PAYMENT_CHARGEBACK_REQUESTED",
+          "PAYMENT_CHARGEBACK_DISPUTE",
+          "PAYMENT_AWAITING_CHARGEBACK_REVERSAL",
+          "PAYMENT_DUNNING_REQUESTED",
+          "PAYMENT_DUNNING_RECEIVED",
+          "PAYMENT_BANK_SLIP_CANCELLED",
+          "PAYMENT_BANK_SLIP_VIEWED",
+          "PAYMENT_CHECKOUT_VIEWED",
+          "PAYMENT_SPLIT_CANCELLED",
+          "PAYMENT_SPLIT_DIVERGENCE_BLOCK",
+          "PAYMENT_SPLIT_DIVERGENCE_BLOCK_FINISHED",
+          "PAYMENT_SPLIT_DONE"
+        ]
+      },
+      "Aviso": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "id único do evento"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EventoPagamento"
+          },
+          "dateCreated": {
+            "type": "string"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Pagamento"
+          }
+        },
+        "x-fonte": "https://docs.asaas.com/docs/payment-events e https://docs.asaas.com/docs/receive-asaas-events-at-your-webhook-endpoint. POST com JSON; cabeçalho asaas-access-token = authToken do webhook.",
+        "description": "Corpo do webhook. O Ecloud só usa payment.id para reler a cobrança (GET /payments/{id}) com a chave do escritório."
+      },
+      "ErroAsaas": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Identifica o erro (ex.: invalid_value)"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Causa do erro"
+                }
+              }
+            }
+          }
+        },
+        "x-fonte": "https://docs.asaas.com/reference/codigos-http-das-respostas"
+      }
+    }
+  }
+}

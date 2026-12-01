@@ -784,7 +784,16 @@ declare
         t_pol('PROTOCOLO',           'PKG_RTC_VPD.FN_PROTOCOLO'),
         t_pol('PROTOCOLO_INTERACAO', 'PKG_RTC_VPD.FN_PROTOCOLO'),
         t_pol('PROTOCOLO_ARQUIVO',   'PKG_RTC_VPD.FN_PROTOCOLO'),
-        t_pol('PROTOCOLO_LINK',      'PKG_RTC_VPD.FN_ESCRITORIO'));
+        t_pol('PROTOCOLO_LINK',      'PKG_RTC_VPD.FN_ESCRITORIO'),
+        -- Cobrança de honorários (01i_tabelas_honorarios.sql). Fechadas para
+        -- o portal do cliente e o link mágico (FN_ESCRITORIO devolve 1=0).
+        -- O aviso (webhook) chega sem sessão: FN_LOG, como NFSEN_AVISO.
+        -- As colunas da chave Pix de ESCRITORIO seguem a política VPD_ESCRITORIO.
+        t_pol('HONORARIO_CONTA',     'PKG_RTC_VPD.FN_ESCRITORIO'),
+        t_pol('HONORARIO_CONTRATO',  'PKG_RTC_VPD.FN_ESCRITORIO'),
+        t_pol('HONORARIO_COBRANCA',  'PKG_RTC_VPD.FN_ESCRITORIO'),
+        t_pol('HONORARIO_EVENTO',    'PKG_RTC_VPD.FN_ESCRITORIO'),
+        t_pol('HONORARIO_AVISO',     'PKG_RTC_VPD.FN_LOG'));
         -- Consulta de CNPJ (01h_tabelas_cnpj.sql): CNPJ_CONSULTA não tem
         -- política de propósito. É cache de dado público da Receita, comum a
         -- todos os escritórios, sem ESCRITORIO_ID e sem registro de quem

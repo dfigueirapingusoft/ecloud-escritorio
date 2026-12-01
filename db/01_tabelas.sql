@@ -384,10 +384,10 @@ begin
             apex_page_id           number,
             apex_session_id        number,
             constraint rtc_chamada_log_pk primary key (chamada_id),
-            constraint rtc_chamada_log_serv_ck check (servico in ('REGIME','SIMPLES','DANFSE','MIDIA','STONE','ZAPI','FOCUS_HOM','FOCUS_PROD','BRASILAPI')),
+            constraint rtc_chamada_log_serv_ck check (servico in ('REGIME','SIMPLES','DANFSE','MIDIA','STONE','ZAPI','FOCUS_HOM','FOCUS_PROD','BRASILAPI','ASAAS_SBX','ASAAS_PROD')),
             constraint rtc_chamada_log_met_ck check (metodo in ('GET','POST','PUT','DELETE')),
             constraint rtc_chamada_log_suc_ck check (sucesso in ('S','N')),
-            constraint rtc_chamada_log_ref_ck check (referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE','PROTOCOLO_ARQUIVO','PROTOCOLO_NOTIF','CLIENTE')),
+            constraint rtc_chamada_log_ref_ck check (referencia_tipo in ('SIMULACAO','DANFSE','CACHE','ERRO_CATALOGO','TESTE_CONEXAO','ANUNCIO','ASSINATURA_FATURA','CADASTRO_VERIFICACAO','NFSEN_NOTA','NFSEN_EMITENTE','PROTOCOLO_ARQUIVO','PROTOCOLO_NOTIF','CLIENTE','HONORARIO_CONTA','HONORARIO_COBRANCA')),
             constraint rtc_chamada_log_esc_fk foreign key (escritorio_id) references escritorio (escritorio_id)
         )]');
     ddl('create index rtc_chamada_log_esc_ix on rtc_chamada_log (escritorio_id, inicio_em)');
@@ -675,6 +675,9 @@ end;
 
 -- Consulta automática de CNPJ no cadastro de clientes (BrasilAPI)
 @@01h_tabelas_cnpj.sql
+
+-- Cobrança de honorários do escritório aos clientes (Pix, Stone, Asaas)
+@@01i_tabelas_honorarios.sql
 
 --------------------------------------------------------------------------------
 -- 5. TRIGGERS DE AUDITORIA
