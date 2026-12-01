@@ -106,4 +106,7 @@ for rel, ln, prop, lang, txt in trechos:
     out.append(f"    t('{onde}', q'~{sql}~');")
 out += ["    dbms_output.put_line('Trechos OK: ' || l_ok || ', com erro: ' || l_err);", 'end;', '/']
 open(SAIDA, 'w').write('\n'.join(out) + '\n')
-print(f'{len(trechos)} trechos -> {SAIDA}. Rode: sql ECLOUD@base @{SAIDA}')
+# Só SQL e PL/SQL vão para o banco; HTML, JavaScript e CSS ficam de fora.
+testados = sum(1 for l in out if l.startswith(("    t('", "    t2('")))
+print(f'{len(trechos)} trechos no app, {testados} de SQL/PL-SQL -> {SAIDA}. '
+      f'Rode: sql ECLOUD@base @{SAIDA} (esperado: "Trechos OK: {testados}, com erro: 0")')
