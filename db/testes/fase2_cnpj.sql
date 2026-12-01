@@ -324,7 +324,7 @@ begin
     -- 404 vencido não vale mais; sem HTTP aqui, então só confere que não usa o cache
     select count(*) into l_num from cnpj_consulta where cnpj = c_cnpj_404 and expira_em > systimestamp;
     confere('404 vencido deixa de valer', l_num = 0);
-    update cnpj_consulta set expira_em = systimestamp - interval '400' day where cnpj = c_cnpj_404;
+    update cnpj_consulta set expira_em = systimestamp - numtodsinterval(400, 'DAY') where cnpj = c_cnpj_404;  -- interval '400' day estoura a precisão padrão DAY(2) (ORA-01873)
     commit;
     l_num := pkg_ecloud_cnpj.expurgar_cache;
     select count(*) into l_num from cnpj_consulta where cnpj = c_cnpj_404;
