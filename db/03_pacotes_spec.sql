@@ -146,7 +146,7 @@ as
     function valor_numero(p_chave in varchar2, p_obrigatorio in boolean default true) return number;
 
     -- URL base do serviço ('REGIME' | 'SIMPLES' | 'DANFSE' | 'MIDIA' | 'STONE' | 'ZAPI'
-    -- | 'FOCUS_HOM' | 'FOCUS_PROD' | 'BRASILAPI'), sem barra final.
+    -- | 'FOCUS_HOM' | 'FOCUS_PROD' | 'BRASILAPI' | 'ASAAS_SBX' | 'ASAAS_PROD'), sem barra final.
     function url_base(p_servico in varchar2) return varchar2;
 
     -- Static ID da Web Credential do APEX (padrão RTC_API_KEY).
@@ -160,7 +160,8 @@ as
     -- FOCUS_HOM/FOCUS_PROD -> FOCUS_MASTER_TOKEN (RTC_CONFIG
     -- FOCUS_CREDENCIAL_STATIC_ID, HTTP Header Authorization = "Basic " +
     -- base64 de "<Token Master>:"); BRASILAPI -> nulo (serviço público, sem
-    -- chave: a chamada vai sem p_credential_static_id); os demais -> RTC_API_KEY.
+    -- chave: a chamada vai sem p_credential_static_id); ASAAS_SBX/ASAAS_PROD ->
+    -- nulo (honorários: a chamada traz HON_<CONTA_ID>); os demais -> RTC_API_KEY.
     function credencial_static_id(p_servico in varchar2) return varchar2;
 
     -- Grava (MERGE) uma chave. Exige ADMIN_PLATAFORMA ou contexto de sistema

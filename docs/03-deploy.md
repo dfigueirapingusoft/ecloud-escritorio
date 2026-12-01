@@ -54,6 +54,11 @@ exec pkg_rtc_dados_abertos.sincronizar_tudo
 exec pkg_rtc_dados_abertos.criar_jobs
 -- Assinatura (docs/07): rotina diária às 6h e reprocessamento dos avisos da Stone a cada 5 min
 exec pkg_ecloud_assinatura.criar_jobs
+-- Honorários (docs/12): geração/emissão diária às 5h30, conferência das pendentes
+-- e avisos pendentes. Antes, o endereço público do ORDS para os webhooks:
+exec pkg_rtc_config.definir('HONORARIO_AVISO_BASE_URL', 'https://<host>/ords/<alias do schema>')
+commit;
+exec pkg_honorario.criar_jobs
 ```
 
 ## 5. Pelo proxy: importar o app (equivalente ao script da skill apexlang-deploy)

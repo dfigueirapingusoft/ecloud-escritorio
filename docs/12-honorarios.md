@@ -125,14 +125,15 @@ provedor com a credencial da conta (aviso forjado não marca nada como pago),
 como na assinatura e na Focus:
 
 * URL por conta: `HONORARIO_AVISO_BASE_URL/honorarios/aviso/<provedor>/<AVISO_TOKEN>`
-  (handler ORDS na fase 2, junto com os de `08_ords_aviso_stone.sql`);
+  (módulo ORDS `ecloud.honorarios` em `08_ords_aviso_stone.sql`; o handler grava
+  o aviso e já relê a cobrança);
 * Asaas: o Ecloud cria o webhook pela API ao salvar a chave (eventos
   `PAYMENT_*`) e confere o cabeçalho `asaas-access-token`;
 * Stone: o escritório cadastra a URL no painel da Pagar.me (a tela mostra a
   URL pronta). Sem ele, o job `ECLOUD_HONORARIOS_CONSULTA` confere as
   pendentes a cada `HONORARIO_CONSULTA_HORAS` (6 h).
 
-**Aviso ao cliente.** Fica para a fase 2/3: e-mail e WhatsApp (Z-API) com o
+**Aviso ao cliente.** Fica para a fase 3: e-mail e WhatsApp (Z-API) com o
 link de pagamento ou o copia e cola, reaproveitando a fila de avisos que o
 protocolo já usa. Os provedores não avisam o cliente (`notificationDisabled`
 no Asaas), para o cliente receber tudo com a cara do escritório.
@@ -188,7 +189,7 @@ vez de carteiras por escritório no banco.
 | Fase | Entrega | Testes |
 |---|---|---|
 | 1 (esta) | DDL, VPD, contratos Asaas/Stone/Pix, specs, plano | `fase1_vpd.sql`, `validar_contratos.py` |
-| 2 | bodies `06i_pacotes_body_honorarios.sql` (`PKG_PIX_BRCODE`, `PKG_HON_ASAAS`, `PKG_HON_STONE`, `PKG_HONORARIO`), handler ORDS dos avisos, jobs | `fase2_honorarios.sql` sem HTTP (respostas do contrato, BR Code do exemplo oficial com CRC `1D3D`) e `fase2_honorarios_integracao.sql` no sandbox do Asaas e com chave `sk_test_` da Stone |
+| 2 (feita) | bodies `06i_pacotes_body_honorarios.sql` (`PKG_PIX_BRCODE`, `PKG_HON_ASAAS`, `PKG_HON_STONE`, `PKG_HONORARIO`), handler ORDS dos avisos, jobs | `fase2_honorarios.sql` sem HTTP (respostas do contrato, BR Code do exemplo oficial com CRC `1D3D`) e `fase2_honorarios_integracao.sql` no sandbox do Asaas e com chave `sk_test_` da Stone |
 | 3 | páginas APEXlang 26.2: chave Pix na página do escritório; Contas de cobrança (só ADMINISTRADOR); Contratos de honorários (relatório + formulário modal); Cobranças (painel do mês com filtros, Gerar competência, Emitir, Atualizar, Cancelar, Dar baixa, copiar Pix, abrir boleto/link); faixa de honorários na página do cliente. Páginas 140 a 146 | `apexlang-compile` até "Validation successful", verificadores do repositório |
 | 4 | deploy (só com pedido e ambiente informados) | roteiro em `docs/03-deploy.md` |
 | depois | BTG (`PKG_HON_BTG`, app da plataforma + Conectar BTG, contrato a partir da documentação já lida) e C6 (`PKG_HON_C6`) quando houver documentação | |
@@ -207,7 +208,41 @@ vez de carteiras por escritório no banco.
 * Multa e juros não entram na fase 2: o Asaas aplica a configuração da conta
   e os subcampos `fine`/`interest` não foram confirmados na documentação.
 
-## 10. Pendências dos contratos
+## 10. Fase 2: como ficou
+
+* **Bodies** em `db/06i_pacotes_body_honorarios.sql`. Specs ajustadas em
+  `03i`: `PROCESSAR_AVISOS(p_aviso_id)`, `ROTINA_DIARIA(p_hoje, p_escritorio_id)`,
+  `CONSULTAR_PENDENTES(p_escritorio_id)`, `CRIAR_JOBS`/`REMOVER_JOBS` e a
+  simulação dos testes (`SIMULAR_HTTP`, `SIMULAR_RESPOSTA`).
+* `PKG_RTC_HTTP`/`PKG_RTC_CONFIG` passaram a conhecer `ASAAS_SBX`/`ASAAS_PROD`
+  (URL base e cabeçalho `User-Agent: Ecloud`, exigido pelo Asaas); sem Web
+  Credential padrão: a chamada sempre leva `HON_<CONTA_ID>`.
+* **Emitir não levanta erro do provedor:** recusa, falta de resposta ou
+  vencimento passado viram `ERRO_EMISSAO` com `MENSAGEM_ERRO` (a página
+  mostra). Na Stone, reemitir troca a chave de idempotência (a mesma chave
+  devolveria o pedido recusado).
+* **Webhook:** `POST <HONORARIO_AVISO_BASE_URL>/honorarios/aviso/<stone|asaas>/<AVISO_TOKEN>`.
+  401 se o `asaas-access-token` não conferir, 400 se o corpo não for JSON,
+  200 nos demais (rota ou cobrança desconhecida ficam `IGNORADO`).
+* **Jobs** (`exec pkg_honorario.criar_jobs`): `ECLOUD_HONORARIOS` (5h30),
+  `ECLOUD_HONORARIOS_CONSULTA` (a cada `HONORARIO_CONSULTA_HORAS`) e
+  `ECLOUD_HONORARIOS_AVISOS` (a cada 2 min). A rotina só gera competência
+  que vence na janela (não recria cancelada nem gera vencida).
+* **Testes:** `db/testes/fase2_honorarios.sql` (sem HTTP, respostas dos
+  contratos; grava e apaga) e `db/testes/fase2_honorarios_integracao.sql`
+  (sandbox real; chave pedida com `ACCEPT HIDE`).
+
+Limites conhecidos (para a página da fase 3 avisar):
+
+* Baixa manual não fecha a cobrança no provedor: o boleto ou Pix continua
+  pagável lá. Cancele no provedor quando o cliente pagou por fora.
+* Stone, link (checkout) ainda sem pagamento: o contrato não tem como
+  fechar o checkout; o cancelamento é local e o link expira no vencimento.
+* Asaas sem resposta na emissão pode ter criado a cobrança: o Ecloud avisa
+  para conferir no painel antes de emitir de novo (o contrato não traz busca
+  por `externalReference`).
+
+## 11. Pendências dos contratos
 
 * Asaas: schema da resposta de `GET /payments/{id}` e enum completo de
   status vêm do Mecânico VIP (em produção), não da página oficial; conferir
@@ -215,4 +250,7 @@ vez de carteiras por escritório no banco.
 * Pix: tamanhos máximos de nome (59) e cidade (60) e o formato do valor (54)
   remetem ao Manual do BR Code, não lido; o Ecloud usa limites menores ou
   iguais aos da especificação, que são sempre válidos.
+* Stone Pix: o recorte do contrato não traz telefone do cliente; se o
+  sandbox exigir `customer.phones` no Pix, o teste de integração mostra e o
+  contrato é ampliado.
 * BTG: montar `openapi-btg-cobranca.json` a partir da documentação lida. C6: sem documentação (seção 7).

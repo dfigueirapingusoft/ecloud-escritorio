@@ -207,6 +207,8 @@ as
                                when 'FOCUS_HOM'  then c_focus_hom_base_url
                                when 'FOCUS_PROD' then c_focus_prod_base_url
                                when 'BRASILAPI'  then c_brasilapi_base_url
+                               when 'ASAAS_SBX'  then c_asaas_sbx_base_url
+                               when 'ASAAS_PROD' then c_asaas_prod_base_url
                                else 'SERVICO_INVALIDO_' || p_servico
                            end), '/');
     end url_base;
@@ -228,6 +230,10 @@ as
             return valor(c_focus_credencial);
         elsif upper(p_servico) = 'BRASILAPI' then
             -- serviço público, sem chave: a chamada vai sem Web Credential
+            return null;
+        elsif upper(p_servico) in ('ASAAS_SBX', 'ASAAS_PROD') then
+            -- honorários: a chamada sempre traz a Web Credential da conta do
+            -- escritório (HON_<CONTA_ID>); nunca cai na RTC_API_KEY
             return null;
         end if;
         return credencial_static_id;
@@ -547,6 +553,11 @@ as
             if p_idempotencia is not null then
                 apex_web_service.g_request_headers(apex_web_service.g_request_headers.count + 1).name := 'Idempotency-key';
                 apex_web_service.g_request_headers(apex_web_service.g_request_headers.count).value    := p_idempotencia;
+            end if;
+            -- Asaas: contas criadas desde 13/06/2024 exigem User-Agent (openapi-asaas.json)
+            if p_servico in (c_servico_asaas_sbx, c_servico_asaas_prod) then
+                apex_web_service.g_request_headers(apex_web_service.g_request_headers.count + 1).name := 'User-Agent';
+                apex_web_service.g_request_headers(apex_web_service.g_request_headers.count).value    := 'Ecloud';
             end if;
             l_inicio := systimestamp;
             l_resp.corpo := apex_web_service.make_rest_request(
@@ -2246,3 +2257,6 @@ end pkg_rtc_danfse;
 
 -- Consulta automática de CNPJ no cadastro de clientes (BrasilAPI)
 @@06h_pacotes_body_cnpj.sql
+
+-- Cobrança de honorários do escritório aos clientes (Pix estático, Stone, Asaas)
+@@06i_pacotes_body_honorarios.sql
