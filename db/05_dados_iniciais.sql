@@ -106,7 +106,21 @@ using (
     select 'CNPJ_CACHE_404_HORAS', '24', 'NUMERO',
            'Horas em que um CNPJ não encontrado fica no cache antes de consultar de novo' from dual union all
     select 'CNPJ_TIMEOUT_SEG', '10', 'NUMERO',
-           'Tempo máximo de espera da consulta de CNPJ, em segundos (a pessoa espera na tela; a BrasilAPI desiste em 5 s)' from dual
+           'Tempo máximo de espera da consulta de CNPJ, em segundos (a pessoa espera na tela; a BrasilAPI desiste em 5 s)' from dual union all
+    -- Cobrança de honorários (docs/12-honorarios.md). Cada escritório usa a
+    -- própria conta: a chave fica na Web Credential HON_<CONTA_ID>, criada
+    -- pelo pacote; aqui só as URLs e os prazos. A Stone do escritório usa
+    -- STONE_BASE_URL (mesma URL da mensalidade, credencial da conta).
+    select 'ASAAS_SBX_BASE_URL', 'https://api-sandbox.asaas.com/v3', 'URL',
+           'URL base da API v3 do Asaas em sandbox (contas de teste dos escritórios), sem barra final' from dual union all
+    select 'ASAAS_PROD_BASE_URL', 'https://api.asaas.com/v3', 'URL',
+           'URL base da API v3 do Asaas em produção, sem barra final' from dual union all
+    select 'HONORARIO_GERAR_DIAS', '10', 'NUMERO',
+           'Dias antes do vencimento em que a cobrança mensal de honorários é gerada e enviada (o contrato pode mudar)' from dual union all
+    select 'HONORARIO_CONSULTA_HORAS', '6', 'NUMERO',
+           'Intervalo, em horas, da conferência das cobranças pendentes no provedor (reserva do webhook; Stone sem webhook cadastrado)' from dual union all
+    select 'HONORARIO_AVISO_BASE_URL', null, 'URL',
+           'Endereço público do ORDS para os webhooks dos honorários (ex.: https://<host>/ords/ecloud), sem barra final' from dual
 ) o
 on (d.chave = o.chave)
 when not matched then

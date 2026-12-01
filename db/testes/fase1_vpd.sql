@@ -64,6 +64,20 @@ declare
     l_pro_b   number;
     l_int_1   number;
     l_lnk     number;
+    -- cobrança de honorários (01i_tabelas_honorarios.sql)
+    l_hct_a   number;
+    l_hct_a2  number;
+    l_hct_b   number;
+    l_hctr_a  number;
+    l_hctr_p  number;
+    l_hctr_b  number;
+    l_hcob_a  number;
+    l_hcob_p  number;
+    l_hcob_b  number;
+    l_hcob_a2 number;
+    l_hav     number;
+    l_tabelas_honorario t_nomes := t_nomes(
+        'HONORARIO_CONTA','HONORARIO_CONTRATO','HONORARIO_COBRANCA','HONORARIO_EVENTO','HONORARIO_AVISO');
     -- token fictício do link mágico (64 hex); a tabela só guarda o SHA-256
     c_token   constant varchar2(64) := rpad('ab', 64, 'c0');
     l_tabelas_protocolo t_nomes := t_nomes(
@@ -917,6 +931,181 @@ begin
     pkg_ecloud_ctx.limpar_contexto;
     for i in 1 .. l_tabelas_protocolo.count loop
         confere('sem contexto: 0 linhas em ' || l_tabelas_protocolo(i), contar(l_tabelas_protocolo(i)) = 0);
+    end loop;
+
+    ----------------------------------------------------------------------------
+    -- Cobrança de honorários (01i_tabelas_honorarios.sql)
+    ----------------------------------------------------------------------------
+    pkg_ecloud_ctx.definir_contexto_sistema;
+
+    -- chave Pix do escritório: normalização e regras
+    update escritorio
+       set pix_tipo_chave = 'telefone', pix_chave = '(51) 99999-0000',
+           pix_recebedor = ' Escritorio A ', pix_cidade = 'PORTO ALEGRE'
+     where escritorio_id = l_esc_a;
+    select count(*) into l_qtd from escritorio
+     where escritorio_id = l_esc_a and pix_tipo_chave = 'TELEFONE' and pix_chave = '+5551999990000'
+       and pix_recebedor = 'Escritorio A';
+    confere('chave Pix telefone ganha +55 e só dígitos', l_qtd = 1);
+    update escritorio set pix_tipo_chave = 'CNPJ', pix_chave = '11.222.333/0001-81' where escritorio_id = l_esc_a;
+    select count(*) into l_qtd from escritorio where escritorio_id = l_esc_a and pix_chave = '11222333000181';
+    confere('chave Pix CNPJ sem máscara', l_qtd = 1);
+    confere('chave Pix sem recebedor é rejeitada (ORA-02290)',
+        espera_erro('update escritorio set pix_recebedor = null where escritorio_id = ' || l_esc_a, -2290));
+    confere('chave Pix CPF com 10 dígitos é rejeitada (ORA-02290)',
+        espera_erro(q'[update escritorio set pix_tipo_chave = 'CPF', pix_chave = '1234567890' where escritorio_id = ]' || l_esc_a, -2290));
+    confere('chave aleatória fora do formato UUID é rejeitada (ORA-02290)',
+        espera_erro(q'[update escritorio set pix_tipo_chave = 'ALEATORIA', pix_chave = 'abc' where escritorio_id = ]' || l_esc_a, -2290));
+    confere('cidade do Pix com mais de 15 caracteres é rejeitada (ORA-12899)',
+        espera_erro(q'[update escritorio set pix_cidade = 'SAO JOSE DOS CAMPOS' where escritorio_id = ]' || l_esc_a, -12899));
+
+    -- contas
+    insert into honorario_conta (escritorio_id, provedor, ambiente, credencial, chave_final, padrao)
+    values (l_esc_a, 'asaas', 'sandbox', null, '1234', 'S')
+    returning conta_id into l_hct_a;
+    insert into honorario_conta (escritorio_id, provedor, ambiente)
+    values (l_esc_a, 'STONE', 'PRODUCAO')
+    returning conta_id into l_hct_a2;
+    insert into honorario_conta (escritorio_id, provedor, ambiente)
+    values (l_esc_b, 'STONE', 'PRODUCAO')
+    returning conta_id into l_hct_b;
+    select count(*) into l_qtd from honorario_conta
+     where conta_id = l_hct_a and provedor = 'ASAAS' and ambiente = 'SANDBOX'
+       and regexp_like(aviso_token, '^[0-9a-f]{64}$');
+    confere('conta normalizada e token da rota do aviso sorteado', l_qtd = 1);
+    confere('conta repetida (provedor + ambiente) é rejeitada (ORA-00001)',
+        espera_erro('insert into honorario_conta (escritorio_id, provedor, ambiente) values (' || l_esc_a || q'[, 'ASAAS', 'SANDBOX')]', -1));
+    confere('segunda conta padrão no escritório é rejeitada (ORA-00001)',
+        espera_erro(q'[update honorario_conta set padrao = 'S' where conta_id = ]' || l_hct_a2, -1));
+    confere('credencial fora do padrão HON_<id> é rejeitada (ORA-02290)',
+        espera_erro(q'[update honorario_conta set credencial = 'STONE_API_KEY' where conta_id = ]' || l_hct_a, -2290));
+    confere('provedor desconhecido é rejeitado (ORA-02290)',
+        espera_erro('insert into honorario_conta (escritorio_id, provedor) values (' || l_esc_a || q'[, 'PAYPAL')]', -2290));
+    update honorario_conta set credencial = 'HON_' || conta_id where conta_id = l_hct_a;
+
+    -- contratos
+    insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, conta_id, forma, competencia_inicio)
+    values (l_esc_a, l_cli_a, 850, 10, 'asaas', l_hct_a, 'boleto', date '2026-12-15')
+    returning contrato_id into l_hctr_a;
+    insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, competencia_inicio)
+    values (l_esc_a, l_cli_a2, 500, 5, 'PIX_ESTATICO', date '2026-12-01')
+    returning contrato_id into l_hctr_p;
+    insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, conta_id, competencia_inicio)
+    values (l_esc_b, l_cli_b, 300, 20, 'STONE', l_hct_b, date '2026-12-01')
+    returning contrato_id into l_hctr_b;
+    select count(*) into l_qtd from honorario_contrato
+     where contrato_id = l_hctr_a and competencia_inicio = date '2026-12-01' and meio = 'ASAAS' and forma = 'BOLETO';
+    confere('contrato: competência no dia 1 e meio/forma em maiúsculas', l_qtd = 1);
+    confere('contrato com conta de outro meio é rejeitado (ORA-20210)',
+        espera_erro('insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, conta_id, competencia_inicio) values ('
+                    || l_esc_a || ', ' || l_cli_a || q'[, 1, 1, 'ASAAS', ]' || l_hct_a2 || q'[, date '2026-12-01')]', -20210));
+    confere('contrato com conta de outro escritório é rejeitado (ORA-02291)',
+        espera_erro('insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, conta_id, competencia_inicio) values ('
+                    || l_esc_a || ', ' || l_cli_a || q'[, 1, 1, 'STONE', ]' || l_hct_b || q'[, date '2026-12-01')]', -2291));
+    confere('contrato para cliente de outro escritório é rejeitado (ORA-02291)',
+        espera_erro('insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, competencia_inicio) values ('
+                    || l_esc_a || ', ' || l_cli_b || q'[, 1, 1, 'PIX_ESTATICO', date '2026-12-01')]', -2291));
+    confere('Pix estático com conta é rejeitado (ORA-02290)',
+        espera_erro('update honorario_contrato set conta_id = ' || l_hct_a || ' where contrato_id = ' || l_hctr_p, -2290));
+    confere('Pix estático por boleto é rejeitado (ORA-02290)',
+        espera_erro(q'[update honorario_contrato set forma = 'BOLETO' where contrato_id = ]' || l_hctr_p, -2290));
+    confere('vencimento no dia 31 é rejeitado (ORA-02290)',
+        espera_erro('update honorario_contrato set dia_vencimento = 31 where contrato_id = ' || l_hctr_a, -2290));
+    confere('valor zero é rejeitado (ORA-02290)',
+        espera_erro('update honorario_contrato set valor = 0 where contrato_id = ' || l_hctr_a, -2290));
+
+    -- cobranças
+    insert into honorario_cobranca (escritorio_id, contrato_id, cliente_id, competencia, descricao, valor, vencimento, meio, conta_id, forma)
+    values (l_esc_a, l_hctr_a, l_cli_a, date '2026-12-01', 'Honorários 12/2026', 850, date '2026-12-10', 'ASAAS', l_hct_a, 'BOLETO')
+    returning cobranca_id into l_hcob_a;
+    insert into honorario_cobranca (escritorio_id, contrato_id, cliente_id, competencia, descricao, valor, vencimento, meio, forma, situacao, pix_txid)
+    values (l_esc_a, l_hctr_p, l_cli_a2, date '2026-12-01', 'Honorários 12/2026', 500, date '2026-12-05', 'PIX_ESTATICO', 'PIX', 'PENDENTE', 'HON1')
+    returning cobranca_id into l_hcob_p;
+    insert into honorario_cobranca (escritorio_id, contrato_id, cliente_id, competencia, descricao, valor, vencimento, meio, conta_id, forma)
+    values (l_esc_b, l_hctr_b, l_cli_b, date '2026-12-01', 'Honorários 12/2026', 300, date '2026-12-20', 'STONE', l_hct_b, 'PIX')
+    returning cobranca_id into l_hcob_b;
+    confere('segunda cobrança viva da mesma competência é rejeitada (ORA-00001)',
+        espera_erro('insert into honorario_cobranca (escritorio_id, contrato_id, cliente_id, competencia, descricao, valor, vencimento, meio, conta_id, forma) values ('
+                    || l_esc_a || ', ' || l_hctr_a || ', ' || l_cli_a
+                    || q'[, date '2026-12-01', 'x', 850, date '2026-12-10', 'ASAAS', ]' || l_hct_a || q'[, 'BOLETO')]', -1));
+    confere('Pix estático A_EMITIR é rejeitado (ORA-02290)',
+        espera_erro(q'[update honorario_cobranca set situacao = 'A_EMITIR' where cobranca_id = ]' || l_hcob_p, -2290));
+    confere('txid com caractere inválido é rejeitado (ORA-02290)',
+        espera_erro(q'[update honorario_cobranca set pix_txid = 'HON-1' where cobranca_id = ]' || l_hcob_p, -2290));
+    confere('txid em cobrança de provedor é rejeitado (ORA-02290)',
+        espera_erro(q'[update honorario_cobranca set pix_txid = 'HON9' where cobranca_id = ]' || l_hcob_a, -2290));
+    confere('PAGO sem data e valor é rejeitado (ORA-02290)',
+        espera_erro(q'[update honorario_cobranca set situacao = 'PAGO' where cobranca_id = ]' || l_hcob_p, -2290));
+    confere('última resposta que não é JSON é rejeitada (ORA-02290)',
+        espera_erro(q'[update honorario_cobranca set ultima_resposta = 'x' where cobranca_id = ]' || l_hcob_a, -2290));
+    update honorario_cobranca
+       set situacao = 'PENDENTE', provedor_cobranca_id = 'pay_teste_1', emitida_em = systimestamp
+     where cobranca_id = l_hcob_a;
+    confere('cobrança emitida não muda o valor (ORA-20211)',
+        espera_erro('update honorario_cobranca set valor = 900 where cobranca_id = ' || l_hcob_a, -20211));
+    update honorario_cobranca set situacao = 'CANCELADO', cancelada_em = systimestamp where cobranca_id = l_hcob_a;
+    insert into honorario_cobranca (escritorio_id, contrato_id, cliente_id, competencia, descricao, valor, vencimento, meio, conta_id, forma)
+    values (l_esc_a, l_hctr_a, l_cli_a, date '2026-12-01', 'Honorários 12/2026 (reemissão)', 850, date '2026-12-12', 'ASAAS', l_hct_a, 'BOLETO')
+    returning cobranca_id into l_hcob_a2;
+    confere('cancelada libera a competência para reemitir', l_hcob_a2 is not null);
+    confere('id do provedor repetido no mesmo meio é rejeitado (ORA-00001)',
+        espera_erro(q'[update honorario_cobranca set provedor_cobranca_id = 'pay_teste_1' where cobranca_id = ]' || l_hcob_a2, -1));
+    update honorario_cobranca set provedor_cobranca_id = 'pay_teste_1' where cobranca_id = l_hcob_b;
+    confere('mesmo id em outro meio é aceito', sql%rowcount = 1);
+    update honorario_cobranca
+       set situacao = 'PAGO', pago_em = date '2026-12-04', valor_pago = 500, baixa_manual = 'S', forma_pagamento = 'PIX'
+     where cobranca_id = l_hcob_p;
+    confere('baixa manual do Pix estático', sql%rowcount = 1);
+
+    insert into honorario_evento (escritorio_id, cobranca_id, tipo, situacao_de, situacao_para)
+    values (l_esc_a, l_hcob_p, 'BAIXA_MANUAL', 'PENDENTE', 'PAGO');
+    insert into honorario_aviso (provedor, corpo)
+    values ('ASAAS', '{"event":"PAYMENT_RECEIVED","payment":{"id":"pay_x"}}')
+    returning aviso_id into l_hav;
+    confere('aviso que não é JSON é rejeitado (ORA-02290)',
+        espera_erro(q'[insert into honorario_aviso (provedor, corpo) values ('ASAAS', 'não é json')]', -2290));
+    confere('aviso com cobrança e sem conta é rejeitado (ORA-02290)',
+        espera_erro('update honorario_aviso set cobranca_id = ' || l_hcob_p || ' where aviso_id = ' || l_hav, -2290));
+
+    -- escritório A
+    pkg_ecloud_ctx.definir_contexto('teste_contador_a');
+    select count(*) into l_qtd from honorario_conta;
+    confere('A vê só as próprias contas (2)', l_qtd = 2);
+    select count(*) into l_qtd from honorario_cobranca where cobranca_id = l_hcob_b;
+    confere('A não vê cobrança de B', l_qtd = 0);
+    select count(*) into l_qtd from honorario_contrato;
+    confere('A vê só os próprios contratos (2)', l_qtd = 2);
+    update honorario_cobranca set descricao = 'alterado' where cobranca_id = l_hcob_b;
+    confere('A não altera cobrança de B (0 linhas)', sql%rowcount = 0);
+    update honorario_conta set apelido = 'invasor' where conta_id = l_hct_b;
+    confere('A não altera conta de B (0 linhas)', sql%rowcount = 0);
+    select count(*) into l_qtd from honorario_aviso where aviso_id = l_hav;
+    confere('A não vê aviso sem escritório', l_qtd = 0);
+    confere('A não altera a linha do tempo (ORA-20212)',
+        espera_erro('delete from honorario_evento where cobranca_id = ' || l_hcob_p, -20212));
+    confere('A não insere contrato em B (ORA-28115)',
+        espera_erro('insert into honorario_contrato (escritorio_id, cliente_id, valor, dia_vencimento, meio, competencia_inicio) values ('
+                    || l_esc_b || ', ' || l_cli_b || q'[, 1, 1, 'PIX_ESTATICO', date '2026-12-01')]', -28115));
+
+    -- escritório B
+    pkg_ecloud_ctx.definir_contexto('TESTE_ADMIN_B');
+    select count(*) into l_qtd from honorario_cobranca;
+    confere('B vê só a própria cobrança (1)', l_qtd = 1);
+
+    -- admin da plataforma vê o aviso sem escritório
+    pkg_ecloud_ctx.definir_contexto('TESTE_PLATAFORMA');
+    select count(*) into l_qtd from honorario_aviso where aviso_id = l_hav;
+    confere('admin plataforma vê aviso sem escritório', l_qtd = 1);
+
+    -- portal do cliente A: nada dos honorários (fase 1)
+    pkg_ecloud_ctx.definir_contexto('teste_portal_a');
+    for i in 1 .. l_tabelas_honorario.count loop
+        confere('portal: 0 linhas em ' || l_tabelas_honorario(i), contar(l_tabelas_honorario(i)) = 0);
+    end loop;
+
+    pkg_ecloud_ctx.limpar_contexto;
+    for i in 1 .. l_tabelas_honorario.count loop
+        confere('sem contexto: 0 linhas em ' || l_tabelas_honorario(i), contar(l_tabelas_honorario(i)) = 0);
     end loop;
 
     ----------------------------------------------------------------------------

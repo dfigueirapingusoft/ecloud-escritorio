@@ -133,6 +133,13 @@ as
     c_cnpj_cache_dias           constant varchar2(60) := 'CNPJ_CACHE_DIAS';
     c_cnpj_cache_404_horas      constant varchar2(60) := 'CNPJ_CACHE_404_HORAS';
     c_cnpj_timeout_seg          constant varchar2(60) := 'CNPJ_TIMEOUT_SEG';
+    -- Cobrança de honorários (01i_tabelas_honorarios.sql, docs/12-honorarios.md).
+    -- Sem credencial global: cada conta do escritório tem a sua (HON_<CONTA_ID>).
+    c_asaas_sbx_base_url        constant varchar2(60) := 'ASAAS_SBX_BASE_URL';
+    c_asaas_prod_base_url       constant varchar2(60) := 'ASAAS_PROD_BASE_URL';
+    c_honorario_gerar_dias      constant varchar2(60) := 'HONORARIO_GERAR_DIAS';
+    c_honorario_consulta_horas  constant varchar2(60) := 'HONORARIO_CONSULTA_HORAS';
+    c_honorario_aviso_base_url  constant varchar2(60) := 'HONORARIO_AVISO_BASE_URL';
 
     -- Valor da chave; ORA-20010 se a chave não existir e p_obrigatorio = true.
     function valor(p_chave in varchar2, p_obrigatorio in boolean default true) return varchar2;
@@ -229,6 +236,10 @@ as
     c_servico_focus_prod constant varchar2(10) := 'FOCUS_PROD';
     -- BrasilAPI (consulta de CNPJ do cadastro de clientes; pública, sem chave)
     c_servico_brasilapi  constant varchar2(10) := 'BRASILAPI';
+    -- Asaas (honorários; conta do escritório): um serviço por ambiente. A
+    -- Web Credential vem sempre em p_credencial_static_id (HON_<CONTA_ID>).
+    c_servico_asaas_sbx  constant varchar2(10) := 'ASAAS_SBX';
+    c_servico_asaas_prod constant varchar2(10) := 'ASAAS_PROD';
 
     -- Caminhos validados contra os OpenAPI (relativos à URL base do serviço)
     -- openapi-regime-regular.json
@@ -267,6 +278,16 @@ as
     -- openapi-brasilapi-cnpj.json (BrasilAPI; o CNPJ sem máscara vai depois da barra:
     -- GET /cnpj/v1/{cnpj})
     c_path_brasilapi_cnpj     constant varchar2(100) := '/cnpj/v1';
+    -- openapi-asaas.json (Asaas v3; honorários pela conta do escritório).
+    -- GET e POST /customers; POST /payments; GET e DELETE /payments/{id};
+    -- GET /payments/{id}/pixQrCode e /identificationField; GET /finance/balance;
+    -- GET e POST /webhooks; PUT /webhooks/{id}.
+    c_path_asaas_clientes     constant varchar2(100) := '/customers';
+    c_path_asaas_cobrancas    constant varchar2(100) := '/payments';
+    c_asaas_sufixo_pix        constant varchar2(100) := '/pixQrCode';            -- sufixo depois de /payments/{id}
+    c_asaas_sufixo_linha      constant varchar2(100) := '/identificationField';  -- sufixo depois de /payments/{id}
+    c_path_asaas_saldo        constant varchar2(100) := '/finance/balance';
+    c_path_asaas_webhooks     constant varchar2(100) := '/webhooks';
 
     -- Headers de resposta das calculadoras Java
     c_hdr_versao_app          constant varchar2(40) := 'X-CALC-APP-VERSION';
@@ -633,3 +654,6 @@ end pkg_rtc_danfse;
 
 -- Consulta automática de CNPJ no cadastro de clientes (BrasilAPI)
 @@03h_pacotes_spec_cnpj.sql
+
+-- Cobrança de honorários do escritório aos clientes (Pix, Stone, Asaas)
+@@03i_pacotes_spec_honorarios.sql

@@ -36,11 +36,15 @@ OPENAPI = {
     "FOCUS": json.loads((CONTRATOS / "openapi-focus-nfsen.json").read_text(encoding="utf-8")),
     # BrasilAPI: consulta de CNPJ do cadastro de clientes (PKG_ECLOUD_CNPJ)
     "BRASILAPI": json.loads((CONTRATOS / "openapi-brasilapi-cnpj.json").read_text(encoding="utf-8")),
+    # Asaas v3: honorários pela conta do escritório (PKG_HON_ASAAS)
+    "ASAAS": json.loads((CONTRATOS / "openapi-asaas.json").read_text(encoding="utf-8")),
 }
 SPEC_SQL += (RAIZ / "db" / "03d_pacotes_spec_assinatura.sql").read_text(encoding="utf-8")
 TABELAS_SQL += (RAIZ / "db" / "01d_tabelas_assinatura.sql").read_text(encoding="utf-8")
 TABELAS_SQL += (RAIZ / "db" / "01f_tabelas_nfsen.sql").read_text(encoding="utf-8")
 TABELAS_SQL += (RAIZ / "db" / "01h_tabelas_cnpj.sql").read_text(encoding="utf-8")
+TABELAS_SQL += (RAIZ / "db" / "01i_tabelas_honorarios.sql").read_text(encoding="utf-8")
+SPEC_HON = (RAIZ / "db" / "03i_pacotes_spec_honorarios.sql").read_text(encoding="utf-8")
 SPEC_NFSEN = (RAIZ / "db" / "03f_pacotes_spec_nfsen.sql").read_text(encoding="utf-8")
 
 falhas = []
@@ -95,6 +99,11 @@ METODO = {
     "c_path_focus_empresas": ("FOCUS", "post"),
     # BrasilAPI: o CNPJ sem máscara vai depois da barra
     "c_path_brasilapi_cnpj": ("BRASILAPI", "get", "/cnpj/v1/{cnpj}"),
+    # Asaas (honorários): o id vai depois da barra nos filhos
+    "c_path_asaas_clientes": ("ASAAS", "post"),
+    "c_path_asaas_cobrancas": ("ASAAS", "post"),
+    "c_path_asaas_saldo": ("ASAAS", "get"),
+    "c_path_asaas_webhooks": ("ASAAS", "post"),
 }
 
 # Caminhos filhos (constante + "/{id}") com método próprio.
@@ -103,12 +112,19 @@ CAMINHOS_FILHOS = {
     "c_path_focus_nfsen": [("get", "/nfsen/{referencia}"), ("delete", "/nfsen/{referencia}"),
                            ("post", "/nfsen/{referencia}/email"), ("post", "/nfsen/{referencia}/hook")],
     "c_path_focus_empresas": [("get", "/empresas/{id}"), ("put", "/empresas/{id}")],
+    "c_path_asaas_cobrancas": [("get", "/payments/{id}"), ("delete", "/payments/{id}"),
+                               ("get", "/payments/{id}/pixQrCode"), ("get", "/payments/{id}/identificationField")],
+    "c_path_asaas_webhooks": [("put", "/webhooks/{id}")],
 }
 
 # Métodos que todo caminho com parâmetro precisa ter (além do principal).
 METODOS_EXTRAS = {
     "c_path_midia_objetos": ["get", "delete"],
     "c_path_focus_empresas": ["get"],
+    # honorários: teste da chave da conta Stone do escritório (GET /orders?size=1)
+    "c_path_stone_pedidos": ["get"],
+    "c_path_asaas_clientes": ["get"],
+    "c_path_asaas_webhooks": ["get"],
 }
 
 declarados = dict(re.findall(r"(c_path_\w+)\s+constant\s+varchar2\(\d+\)\s*:=\s*'([^']+)'", SPEC_SQL, re.I))
@@ -162,6 +178,14 @@ for nome, modelo in (("c_focus_sufixo_email", "/nfsen/{referencia}/email"), ("c_
     else:
         falha(f"{nome} ausente ou não fecha {modelo}")
 
+# Sufixos do Asaas (depois de /payments/{id})
+for nome, modelo in (("c_asaas_sufixo_pix", "/payments/{id}/pixQrCode"), ("c_asaas_sufixo_linha", "/payments/{id}/identificationField")):
+    m = re.search(nome + r"\s+constant\s+varchar2\(\d+\)\s*:=\s*'([^']+)'", SPEC_SQL, re.I)
+    if m and modelo == "/payments/{id}" + m.group(1) and modelo in OPENAPI["ASAAS"]["paths"]:
+        ok(f"ASAAS   sufixo {m.group(1)} fecha {modelo}")
+    else:
+        falha(f"{nome} ausente ou não fecha {modelo}")
+
 # parâmetros de query usados pelos pacotes
 PARAMS = [
     ("REGIME", "/calculadora/observabilidade/erros", "get", "codigo"),
@@ -192,6 +216,12 @@ PARAMS = [
     ("MIDIA", "/objetos/{chave}", "get", "nome"),
     # CNPJ no caminho (PKG_ECLOUD_CNPJ.consultar)
     ("BRASILAPI", "/cnpj/v1/{cnpj}", "get", "cnpj"),
+    # honorários
+    ("STONE", "/orders", "get", "size"),
+    ("ASAAS", "/customers", "get", "cpfCnpj"),
+    ("ASAAS", "/customers", "get", "limit"),
+    ("ASAAS", "/webhooks", "get", "limit"),
+    ("ASAAS", "/payments/{id}", "get", "id"),
 ]
 for servico, caminho, metodo, nome in PARAMS:
     op = OPENAPI[servico]["paths"].get(caminho, {}).get(metodo, {})
@@ -458,6 +488,46 @@ CAMPOS = [
     ]
 ] + [
     ("BRASILAPI", "ErrorMessage", c) for c in ["name", "message", "type"]
+] + [
+    # Stone (honorários, PKG_HON_STONE.emitir/consultar): Pix e linha digitável
+    ("STONE", "PedidoInput", c) for c in ["payments.pix.expires_in"]
+] + [
+    ("STONE", "Pedido", c) for c in [
+        "charges.last_transaction.transaction_type", "charges.last_transaction.qr_code",
+        "charges.last_transaction.qr_code_url", "charges.last_transaction.line",
+    ]
+] + [
+    # Asaas -> ClienteInput / <- ListaClientes, Cliente (PKG_HON_ASAAS.cliente_ref)
+    ("ASAAS", "ClienteInput", c) for c in [
+        "name", "cpfCnpj", "email", "mobilePhone", "externalReference", "notificationDisabled"]
+] + [
+    ("ASAAS", "ListaClientes", c) for c in ["data.id"]
+] + [
+    ("ASAAS", "Cliente", c) for c in ["id"]
+] + [
+    # Asaas -> PagamentoInput / <- Pagamento (emitir, consultar)
+    ("ASAAS", "PagamentoInput", c) for c in [
+        "customer", "billingType", "value", "dueDate", "description", "externalReference"]
+] + [
+    ("ASAAS", "Pagamento", c) for c in [
+        "id", "status", "billingType", "value", "netValue", "paymentDate", "clientPaymentDate",
+        "confirmedDate", "invoiceUrl", "bankSlipUrl", "deleted"]
+] + [
+    ("ASAAS", "PixQrCode", c) for c in ["payload", "encodedImage"]
+] + [
+    ("ASAAS", "LinhaDigitavel", c) for c in ["identificationField"]
+] + [
+    # Asaas -> WebhookInput / <- ListaWebhooks, Webhook, Aviso (configurar_aviso, cobranca_do_aviso)
+    ("ASAAS", "WebhookInput", c) for c in [
+        "name", "url", "email", "enabled", "interrupted", "apiVersion", "authToken", "sendType", "events"]
+] + [
+    ("ASAAS", "ListaWebhooks", c) for c in ["data.id", "data.url"]
+] + [
+    ("ASAAS", "Webhook", c) for c in ["id"]
+] + [
+    ("ASAAS", "Aviso", c) for c in ["event", "payment.id"]
+] + [
+    ("ASAAS", "ErroAsaas", c) for c in ["errors.code", "errors.description"]
 ]
 
 for servico, raiz, caminho in CAMPOS:
@@ -517,6 +587,28 @@ if sit == check:
     ok("CLIENTE.SITUACAO_CADASTRAL = enum descricao_situacao_cadastral da BrasilAPI")
 else:
     falha(f"SITUACAO_CADASTRAL diverge: contrato={sorted(sit)} check={sorted(check)}")
+
+# Asaas: as formas usadas pelo Ecloud (PIX, BOLETO, UNDEFINED para LINK)
+# existem no enum billingType; os valores de status citados na spec do
+# PKG_HON_ASAAS estão na descrição do contrato.
+tipos = enum("ASAAS", "PagamentoInput", "billingType")
+if {"PIX", "BOLETO", "UNDEFINED"} <= tipos:
+    ok("ASAAS billingType contém PIX, BOLETO e UNDEFINED")
+else:
+    falha(f"ASAAS billingType sem PIX/BOLETO/UNDEFINED: {sorted(tipos)}")
+desc_status = schema_de("ASAAS", "Pagamento")["properties"]["status"]["description"]
+spec_asaas = SPEC_HON[SPEC_HON.index("package pkg_hon_asaas"):SPEC_HON.index("end pkg_hon_asaas")]
+citados = set(re.findall(r"\b(RECEIVED|CONFIRMED|RECEIVED_IN_CASH|DUNNING_RECEIVED|OVERDUE|REFUNDED|REFUND_REQUESTED|REFUND_IN_PROGRESS|AWAITING_CHARGEBACK_REVERSAL)\b", spec_asaas))
+faltam = [c for c in citados if c not in desc_status]
+if citados and not faltam:
+    ok(f"PKG_HON_ASAAS: {len(citados)} status citados constam do contrato")
+else:
+    falha(f"PKG_HON_ASAAS: status fora do contrato: {faltam}")
+eventos = set(schema_de("ASAAS", "EventoPagamento")["enum"])
+if all(e.startswith("PAYMENT_") for e in eventos) and "PAYMENT_RECEIVED" in eventos:
+    ok(f"ASAAS EventoPagamento: {len(eventos)} eventos PAYMENT_*")
+else:
+    falha("ASAAS EventoPagamento sem PAYMENT_RECEIVED")
 
 stc = None
 for p in OPENAPI["DANFSE"]["paths"]["/api/danfse"]["post"]["parameters"]:
