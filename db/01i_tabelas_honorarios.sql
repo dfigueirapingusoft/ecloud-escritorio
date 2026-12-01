@@ -515,7 +515,9 @@ begin
     :new.forma := upper(trim(:new.forma));
     :new.competencia_inicio := trunc(:new.competencia_inicio, 'MM');
     :new.competencia_fim    := trunc(:new.competencia_fim, 'MM');
-    if :new.conta_id is not null then
+    -- PIX_ESTATICO com conta fica para o CHECK honorario_contrato_conta_ck
+    -- (ORA-02290); aqui só se compara o provedor da conta com o meio.
+    if :new.conta_id is not null and :new.meio <> 'PIX_ESTATICO' then
         begin
             select provedor into l_provedor
               from honorario_conta
@@ -546,7 +548,8 @@ begin
     :new.meio  := upper(trim(:new.meio));
     :new.forma := upper(trim(:new.forma));
     :new.competencia := trunc(:new.competencia, 'MM');
-    if :new.conta_id is not null and (inserting or :new.conta_id <> :old.conta_id) then
+    if :new.conta_id is not null and :new.meio <> 'PIX_ESTATICO'
+       and (inserting or :new.conta_id <> :old.conta_id) then
         begin
             select provedor into l_provedor
               from honorario_conta

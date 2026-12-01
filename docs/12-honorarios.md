@@ -40,7 +40,7 @@ credencial (`p_credencial_static_id`), como já acontece na Focus.
 | `PIX_ESTATICO` | chave Pix do cadastro do escritório; o Ecloud monta o copia e cola (BR Code estático, com valor e txid) e o QR Code | manual (o escritório confere o extrato; o txid `HON<id>` ajuda a achar o crédito) | contrato pronto (`pix-brcode-estatico.md`) |
 | `STONE` | conta Stone (Pagar.me v5) do escritório; Pix, boleto ou link de pagamento | automática (webhook ou conferência periódica) | contrato pronto (mesmo da assinatura + Pix) |
 | `ASAAS` | conta Asaas do escritório; Pix, boleto ou link (UNDEFINED) | automática (webhook criado pelo Ecloud) | contrato pronto (`openapi-asaas.json`) |
-| `BTG` | API de cobrança do BTG Pactual Empresas | automática | **sem contrato**: ver seção 7 |
+| `BTG` | API de cobrança do BTG Pactual Empresas | automática | documentação lida, contrato a montar: ver seção 7 |
 | `C6` | API do C6 Bank | automática | **sem contrato**: ver seção 7 |
 
 O modelo já aceita BTG e C6 (domínio das colunas), mas os pacotes recusam
@@ -149,38 +149,39 @@ no Asaas), para o cliente receber tudo com a cara do escritório.
   competência, reemissão, baixa, isolamento entre A e B, portal e sem
   contexto).
 
-## 7. BTG e C6: o que falta
+## 7. BTG e C6
 
-Não há contrato e eu não inventei nenhum. O que consegui ler das fontes
-oficiais em 01/12/2026:
+### BTG Pactual Empresas
 
-* **BTG Pactual Empresas** (`developers.empresas.btgpactual.com`): a página
-  de boletos diz que a API cria boletos únicos, parcelados e em lote, com
-  código de barras e QR Code Pix; só os dados do pagador são obrigatórios; a
-  liquidação é em D+1 e chega no webhook `bank-slips.paid` com `settledAt`.
-  A referência da API (caminhos, campos, autenticação) fica em páginas que
-  não carregaram por aqui (`/docs/tecspecs/Banking - Collections-spec`, Pix
-  cobrança, fluxo de client credentials).
-* **C6 Bank** (`developers.c6bank.com.br`): nenhuma página do portal
-  carregou por aqui.
+Lido na documentação oficial (`developers.empresas.btgpactual.com`) em
+01/12/2026; cópia das páginas e das operações em
+`/mnt/project-files/honorarios/btg-docs/` (vira `openapi-btg-cobranca.json`
+antes da implementação):
 
-Para seguir com eles preciso de um destes, do portal com login do
-escritório de teste:
+* **Autenticação:** OAuth2 pelo BTG Id. As APIs de banking (cobranças) só
+  aceitam **Authorization Code**: o client credentials não serve para elas.
+  Access token de 24 h; refresh token de 10 dias, renovado a cada uso. DPoP
+  é opcional; **não há mTLS**, então o risco das carteiras por escritório
+  não se aplica ao BTG.
+* **Cobranças:** `/{companyId}/banking/collections` (criar, buscar, listar,
+  atualizar, cancelar) e cobranças instantâneas (Pix); webhooks em
+  `/{companyId}/apps/{appId}/webhooks`.
+* **Decisão do Daniel (01/12/2026): um app do Ecloud (plataforma).** O
+  Ecloud cadastra um único aplicativo no BTG; `client_id`/`client_secret`
+  ficam numa Web Credential da plataforma. Cada escritório clica em
+  **Conectar BTG**, autoriza no BTG Id com o próprio login e o Ecloud guarda
+  o refresh token na Web Credential da conta (`HON_<CONTA_ID>`), nunca em
+  tabela. Um job diário renova o token para ele não vencer nos 10 dias; se
+  vencer, a conta fica com aviso "Reconectar BTG".
 
-1. o arquivo OpenAPI/Swagger da API de cobrança (Pix e boleto) que os dois
-   portais oferecem para download, ou
-2. o texto das páginas de referência (autenticação, criar/consultar/cancelar
-   cobrança Pix e boleto, webhooks).
+### C6 Bank
 
-**Risco já conhecido:** APIs de cobrança de banco costumam exigir OAuth2
-(client credentials) **e certificado de cliente (mTLS)** por conta. O OAuth2
-o APEX resolve com Web Credential do tipo OAuth2 Client Credentials. O mTLS
-por escritório é o ponto difícil: o `APEX_WEB_SERVICE` usa uma carteira
-(wallet) por chamada, e no Autonomous Database cada certificado de cliente
-precisa entrar numa carteira no banco. Se BTG ou C6 exigirem mTLS, a opção
-mais segura é um intermediário (por exemplo um Worker/função que guarda os
-certificados) em vez de carteiras por escritório no banco. Isso só dá para
-decidir com a documentação na mão.
+O portal (`developers.c6bank.com.br`) bloqueia acesso automatizado, então
+não li a documentação. Para seguir preciso do arquivo OpenAPI/Swagger da API
+de cobrança (Pix e boleto) ou do texto das páginas de referência
+(autenticação, criar/consultar/cancelar cobrança, webhooks). Se o C6 exigir
+mTLS, a opção mais segura é um intermediário que guarda os certificados em
+vez de carteiras por escritório no banco.
 
 ## 8. Plano das fases
 
@@ -190,7 +191,7 @@ decidir com a documentação na mão.
 | 2 | bodies `06i_pacotes_body_honorarios.sql` (`PKG_PIX_BRCODE`, `PKG_HON_ASAAS`, `PKG_HON_STONE`, `PKG_HONORARIO`), handler ORDS dos avisos, jobs | `fase2_honorarios.sql` sem HTTP (respostas do contrato, BR Code do exemplo oficial com CRC `1D3D`) e `fase2_honorarios_integracao.sql` no sandbox do Asaas e com chave `sk_test_` da Stone |
 | 3 | páginas APEXlang 26.2: chave Pix na página do escritório; Contas de cobrança (só ADMINISTRADOR); Contratos de honorários (relatório + formulário modal); Cobranças (painel do mês com filtros, Gerar competência, Emitir, Atualizar, Cancelar, Dar baixa, copiar Pix, abrir boleto/link); faixa de honorários na página do cliente. Páginas 140 a 146 | `apexlang-compile` até "Validation successful", verificadores do repositório |
 | 4 | deploy (só com pedido e ambiente informados) | roteiro em `docs/03-deploy.md` |
-| depois | BTG e C6 (pacotes `PKG_HON_BTG`, `PKG_HON_C6`) quando houver contrato | |
+| depois | BTG (`PKG_HON_BTG`, app da plataforma + Conectar BTG, contrato a partir da documentação já lida) e C6 (`PKG_HON_C6`) quando houver documentação | |
 
 ## 9. Decisões tomadas nesta fase (podem ser revistas)
 
@@ -214,4 +215,4 @@ decidir com a documentação na mão.
 * Pix: tamanhos máximos de nome (59) e cidade (60) e o formato do valor (54)
   remetem ao Manual do BR Code, não lido; o Ecloud usa limites menores ou
   iguais aos da especificação, que são sempre válidos.
-* BTG e C6: seção 7.
+* BTG: montar `openapi-btg-cobranca.json` a partir da documentação lida. C6: sem documentação (seção 7).
