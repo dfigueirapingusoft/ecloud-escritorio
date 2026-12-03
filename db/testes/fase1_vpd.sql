@@ -1146,7 +1146,8 @@ begin
     pkg_ecloud_ctx.definir_contexto('teste_contador_a');
     insert into chat_conversa (tipo, chave_direta)
     values ('DIRETA', least(l_cu_a, l_cu_a2) || ':' || greatest(l_cu_a, l_cu_a2))
-    returning conversa_id, membros into l_cnv_d, l_cmemb;
+    returning conversa_id into l_cnv_d;
+    select membros into l_cmemb from chat_conversa where conversa_id = l_cnv_d;
     confere('chat: criador entra em MEMBROS', l_cmemb = ':' || l_cu_a || ':');
     insert into chat_participante (conversa_id, usuario_id) values (l_cnv_d, l_cu_a);
     insert into chat_participante (conversa_id, usuario_id) values (l_cnv_d, l_cu_a2);

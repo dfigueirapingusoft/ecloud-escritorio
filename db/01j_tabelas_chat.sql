@@ -112,7 +112,7 @@ begin
             tipo                 varchar2(10 char)   not null,
             titulo               varchar2(80 char),
             chave_direta         varchar2(40 char),
-            membros              varchar2(4000 char) default on null ':' not null,
+            membros              varchar2(4000 byte) default on null ':' not null,
             ultima_seq           number              default on null 0 not null,
             ultima_mensagem_em   timestamp with local time zone,
             criado_por_usuario_id number,
@@ -133,6 +133,21 @@ begin
             constraint chat_conversa_esc_fk foreign key (escritorio_id) references escritorio (escritorio_id),
             constraint chat_conversa_criador_fk foreign key (criado_por_usuario_id) references usuario (usuario_id)
         )]');
+    -- MEMBROS em BYTE (só dígitos e ':'): com MAX_STRING_SIZE = EXTENDED (padrão
+    -- do ADB), VARCHAR2(4000 CHAR) em AL32UTF8 vira 16000 bytes, guardado como
+    -- LOB, e o INSERT ... RETURNING com o trigger dava ORA-22275 (03/12/2026).
+    -- Instalação anterior com CHAR: troca a coluna (a constraint cai junto e é
+    -- recriada abaixo; o trigger composto recalcula o conteúdo).
+    for r in (select 1
+                from user_tab_columns
+               where table_name = 'CHAT_CONVERSA'
+                 and column_name = 'MEMBROS'
+                 and (char_used = 'C' or data_length > 4000))
+    loop
+        execute immediate 'alter table chat_conversa drop column membros cascade constraints';
+        execute immediate q'[alter table chat_conversa add (membros varchar2(4000 byte) default on null ':' not null)]';
+    end loop;
+    ddl(q'[alter table chat_conversa add constraint chat_conversa_membros_ck check (regexp_like(membros, '^:([0-9]+:)*$'))]');
     ddl('create index chat_conversa_esc_ix on chat_conversa (escritorio_id, ultima_mensagem_em)');
     ddl('create index chat_conversa_criador_ix on chat_conversa (criado_por_usuario_id)');
     ddl(q'[comment on table chat_conversa is 'Conversa do chat interno (direta ou grupo). MEMBROS é mantido pelo trigger de CHAT_PARTICIPANTE e usado pelo VPD (docs/13-chat-interno.md).']');
