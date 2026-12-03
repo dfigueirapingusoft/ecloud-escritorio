@@ -10,6 +10,16 @@
 whenever sqlerror exit failure rollback
 set serveroutput on
 
+-- Autonomous Database: nos serviços _high e _medium o Resource Manager põe
+-- consultas e DML em paralelo e pode deixar a sessão parada em
+-- "resmgr:pq queued" (visto no 05_dados_iniciais.sql em 03/12/2026). Uma
+-- sessão parada assim também prende os triggers e faz a rodada seguinte
+-- falhar com ORA-04021. A instalação não precisa de paralelismo: desliga.
+-- O ideal é conectar pelo serviço _tp (docs/03-deploy.md).
+alter session disable parallel query;
+alter session disable parallel dml;
+alter session disable parallel ddl;
+
 -- Instala no schema da aplicação, nunca no do DBA: rodar como ADMIN cria as
 -- tabelas no ADMIN e liga o contexto CTX_ECLOUD ao pacote dele, o que derruba
 -- todas as páginas do app (erro no código de limpeza de sessão / HTTP 400).
