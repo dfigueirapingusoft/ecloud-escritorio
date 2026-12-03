@@ -658,3 +658,6 @@ end pkg_rtc_danfse;
 
 -- Cobrança de honorários do escritório aos clientes (Pix, Stone, Asaas)
 @@03i_pacotes_spec_honorarios.sql
+
+-- Chat interno da equipe
+@@03j_pacotes_spec_chat.sql

@@ -1,0 +1,220 @@
+# Chat interno da equipe
+
+Pedido do Daniel em 03/12/2026: um chat interno no Ecloud, com envio de
+mensagens, confirmação de leitura, anexos e emoticons. Layout de referência:
+lista de conversas à esquerda (busca, filtros, avatar com iniciais, status
+online, cargo) e a conversa à direita (bolhas, horário, checks e separador de
+data). Modelo e tempo real por polling AJAX aprovados pelo Daniel em
+03/12/2026.
+
+**Fase 1 (este documento):** modelo de dados, VPD, specs e testes. Os bodies
+(fase 2), a página APEXlang (fase 3) e o deploy (fase 4) seguem com aprovação
+a cada fase.
+
+* DDL: `db/01j_tabelas_chat.sql`; VPD: `db/02_vpd.sql` (`PKG_RTC_VPD.FN_CHAT`);
+  spec: `db/03j_pacotes_spec_chat.sql` (`PKG_ECLOUD_CHAT`); teste:
+  `db/testes/fase1_vpd.sql` (bloco "Chat interno").
+* Sem serviço externo: nada de HTTP, contrato ou Web Credential. Por isso o
+  chat não grava em `RTC_CHAMADA_LOG`.
+
+## 1. Escopo
+
+| Entra | Fica de fora (por ora) |
+|---|---|
+| Conversa direta (duas pessoas) e grupo (até 100) | Clientes do portal (eles têm o protocolo) |
+| Texto até 4000 caracteres, com emoji Unicode | Chamadas de voz e vídeo |
+| Até 5 anexos de até 10 MiB cada por mensagem | Responder ou encaminhar mensagem específica |
+| Checks de gravada, entregue e lida | "Digitando..." |
+| Online pela presença (sinal há menos de 60 s) | Notificação por e-mail ou WhatsApp |
+| Editar (15 min) e apagar a própria mensagem | Reações com emoji |
+| Fixar e silenciar conversa | Busca dentro de anexos |
+
+Só a equipe usa o chat: perfis `ADMINISTRADOR`, `CONTADOR` e `ASSISTENTE`.
+O perfil `CLIENTE` e o link mágico não enxergam nada (VPD) e não entram como
+participantes (trigger, `ORA-20223`).
+
+O filtro "Projects" do layout virou **Grupos**, porque o Ecloud não tem
+projetos. Filtros: **Todas**, **Não lidas** e **Grupos**.
+
+## 2. Modelo de dados
+
+```
+USUARIO (+ CARGO)
+   │
+   ├── CHAT_PRESENCA          último sinal (online), uma linha por usuário
+   │
+   └── CHAT_PARTICIPANTE ──── CHAT_CONVERSA   DIRETA (CHAVE_DIRETA 'menor:maior')
+          marcas de entrega       │            ou GRUPO (TITULO); MEMBROS ':id:id:'
+          e leitura (SEQ)         │
+                                  └── CHAT_MENSAGEM   SEQ 1, 2, 3... por conversa
+                                          └── CHAT_ANEXO   BLOB até 10 MiB
+```
+
+Todas as tabelas têm `ESCRITORIO_ID` e FK composta para a conversa e para o
+usuário (`USUARIO_ID, ESCRITORIO_ID`): ninguém entra numa conversa de outro
+escritório nem por engano.
+
+| Tabela | Pontos principais |
+|---|---|
+| `CHAT_CONVERSA` | `TIPO` DIRETA/GRUPO; `CHAVE_DIRETA` única evita duas conversas com a mesma pessoa; `MEMBROS` (participantes ativos) mantido pelo trigger; `ULTIMA_SEQ` e `ULTIMA_MENSAGEM_EM` para a lista |
+| `CHAT_PARTICIPANTE` | `PAPEL` ADMIN/MEMBRO; `SAIU_EM`; `ULTIMA_ENTREGUE_SEQ` e `ULTIMA_LIDA_SEQ` (não regridem, lida ≤ entregue); `FIXADA`, `SILENCIADA` |
+| `CHAT_MENSAGEM` | `SEQ` pelo trigger com a conversa travada; `TIPO` TEXTO/SISTEMA; `TEXTO` CLOB ≤ 4000; `REF_CLIENTE` (UUID do navegador) torna o reenvio idempotente; `EDITADA_EM`, `APAGADA_EM` |
+| `CHAT_ANEXO` | sobe antes do envio (pendente, `MENSAGEM_ID` nulo) e é vinculado por `ENVIAR`; `TAMANHO` calculado pelo trigger; `SHA256`; BLOB SecureFile |
+| `CHAT_PRESENCA` | `ULTIMO_SINAL_EM`; cada um grava só a própria linha |
+
+### Por que SEQ e não MENSAGEM_ID
+
+No Autonomous Database (RAC) a identidade não garante ordem entre instâncias.
+O trigger de `CHAT_MENSAGEM` incrementa `CHAT_CONVERSA.ULTIMA_SEQ` com a linha
+travada, então cada conversa tem a sua numeração sem buracos. As marcas de
+entrega e leitura são números dessa sequência, sem uma linha por mensagem e
+por leitor.
+
+### Por que MEMBROS
+
+A política de `CHAT_PARTICIPANTE` não pode consultar a própria tabela (ciclo
+de políticas). `CHAT_CONVERSA.MEMBROS` guarda `:12:34:` e é a única coisa que
+a política da conversa olha; as outras três tabelas consultam a conversa.
+O trigger composto de `CHAT_PARTICIPANTE` recalcula `MEMBROS` ao fim de cada
+comando e aplica o limite de 100 pessoas.
+
+Dois cuidados que o pacote segue:
+
+* Na criação, o criador entra primeiro (ou todos num único `INSERT ... SELECT`);
+  senão o recálculo tira o criador de `MEMBROS` e o VPD recusa o resto.
+* Quem sai do grupo deixa de enxergar a conversa no meio do `UPDATE`; por isso
+  `SAIR_GRUPO` troca para o contexto de sistema do escritório
+  (`pkg_ecloud_ctx.guardar`/`restaurar`).
+
+## 3. Checks de entrega e leitura
+
+| Na tela | Regra (mensagens de quem está conectado) |
+|---|---|
+| um check cinza | gravada |
+| dois checks cinza | entregue: `SEQ <=` menor `ULTIMA_ENTREGUE_SEQ` dos outros participantes ativos |
+| dois checks azuis | lida: `SEQ <=` menor `ULTIMA_LIDA_SEQ` dos outros participantes ativos |
+
+* **Entregue** = o navegador da pessoa recebeu. Qualquer página do app aberta
+  faz o polling de fundo, e `SINCRONIZAR` chama `MARCAR_ENTREGUE` para todas
+  as conversas dela.
+* **Lida** = a conversa está aberta e a aba visível (`document.visibilityState`).
+* No grupo, os checks ficam azuis só quando todos leram (como no WhatsApp).
+* Quem escreve já conta como tendo lido a própria mensagem (trigger), então
+  ela não aparece como não lida para o autor.
+
+## 4. Tempo real: polling AJAX
+
+Decisão do Daniel em 03/12/2026. Alternativas descartadas:
+
+* **Long polling:** prende uma sessão do banco (pool do ORDS) por usuário
+  enquanto espera.
+* **WebSocket** (ex.: Durable Object da Cloudflare): mais uma peça para
+  publicar e proteger; pode entrar depois só como "aviso de novidade", sem
+  mudar o modelo.
+
+Como funciona:
+
+1. A página do chat chama o Ajax Callback `CHAT_SINCRONIZAR`
+   (`PKG_ECLOUD_CHAT.SINCRONIZAR`) a cada **3 s** com a conversa aberta e a
+   aba visível.
+2. As outras páginas do app chamam a cada **20 s** com `p_lista = 'N'`, só
+   para o selo de não lidas no menu (e para marcar como entregue).
+3. Com a aba oculta o JavaScript para; ao voltar, sincroniza na hora.
+4. Enviar uma mensagem já devolve o resultado e dispara uma sincronização
+   imediata, sem esperar o próximo ciclo.
+
+Custo estimado: 50 pessoas com o chat aberto dão cerca de 17 chamadas por
+segundo, cada uma com consultas por índice (`CHAT_PARTICIPANTE` por usuário,
+`CHAT_MENSAGEM` por conversa e SEQ).
+
+## 5. JSON das rotinas
+
+`SINCRONIZAR` (o `chat.js` usa só este formato):
+
+```json
+{
+  "agora": "2026-12-03T13:50:12-03:00",
+  "naoLidas": 3,
+  "conversas": [
+    {
+      "id": 41, "tipo": "DIRETA", "titulo": "Giovana Simas",
+      "iniciais": "GS", "cargo": "Admin, Team Leader", "online": "S",
+      "usuarioId": 7, "fixada": "N", "silenciada": "N", "naoLidas": 0,
+      "ultima": { "seq": 6, "texto": "Ta funfando", "autor": "Você",
+                  "em": "2026-12-03T13:50:00-03:00", "anexos": 0 }
+    }
+  ],
+  "mensagens": [
+    {
+      "id": 1201, "seq": 6, "tipo": "TEXTO", "autorId": 3, "autor": "Daniel",
+      "meu": "S", "texto": "Ta funfando", "em": "2026-12-03T13:50:00-03:00",
+      "editada": "N", "apagada": "N",
+      "anexos": [ { "id": 88, "nome": "balancete.pdf", "mime": "application/pdf", "tamanho": 183422 } ]
+    }
+  ],
+  "leitura": { "entregueAte": 6, "lidaAte": 5 },
+  "participantes": [ { "usuarioId": 7, "nome": "Giovana Simas", "iniciais": "GS", "online": "S" } ]
+}
+```
+
+* `conversas` some com `p_lista = 'N'`; `mensagens`, `leitura` e
+  `participantes` só vêm com conversa aberta.
+* Datas em ISO 8601 com fuso; a página formata (`13:50`, separador "Hoje",
+  "Ontem", `02/12/2026`).
+* O texto vai cru no JSON; o JavaScript insere com `textContent` (nunca
+  `innerHTML`), o que impede injeção de HTML.
+
+`CONVERSAS_JSON`, `MENSAGENS_JSON` e `USUARIOS_JSON` devolvem os arrays com os
+mesmos campos (`USUARIOS_JSON`: `usuarioId`, `nome`, `iniciais`, `cargo`,
+`perfil`, `online`).
+
+## 6. Anexos
+
+* Até **10 MiB** por arquivo e **5** por mensagem (constraints e constantes de
+  `PKG_ECLOUD_CHAT`).
+* Extensões aceitas: pdf, png, jpg, jpeg, gif, webp, txt, csv, xml, json,
+  doc, docx, xls, xlsx, ppt, pptx, odt, ods, zip. O pacote confere o MIME
+  contra a extensão (`ORA-20224`).
+* Upload por AJAX em partes (base64 em `f01`, padrão do APEX para arquivos
+  grandes), montado num BLOB por `RECEBER_ANEXO`. O anexo fica pendente até o
+  envio; o job `EXPURGAR` apaga os esquecidos depois de 24 h.
+* Download só por `BAIXAR_ANEXO`, que passa pelo VPD (anexo de conversa
+  alheia dá 404). Imagem e PDF abrem no navegador (`inline`); o resto baixa.
+* Ficam no banco (BLOB SecureFile), não no R2: o protocolo usa o Worker de
+  mídia porque o cliente baixa por link assinado de fora do app, e aqui todo
+  acesso é de dentro do app.
+
+## 7. Emoticons
+
+Emoji é Unicode puro: o texto é CLOB e o banco é AL32UTF8, então
+`'Olá 👋'` grava e volta igual. O seletor de emoji fica no `chat.js`, com uma
+lista própria por categorias (sem biblioteca externa nem CDN), e insere o
+caractere na posição do cursor.
+
+## 8. Segurança
+
+| Regra | Onde |
+|---|---|
+| Só participantes enxergam conversa, mensagens e anexos; nem o administrador do escritório nem o da plataforma leem conversa alheia | VPD `FN_CHAT` |
+| Portal do cliente e link mágico: nada | VPD (`1=0`) e trigger de participante |
+| Outro escritório: nada | VPD e FKs compostas |
+| Mensagem e anexo sempre em nome de quem está conectado | triggers (`ORA-20220`) |
+| Só o autor edita ou apaga; apagada não volta; mensagem não é excluída | trigger (`ORA-20220`, `ORA-20221`) |
+| Só a própria pessoa move as marcas de leitura; elas não regridem | trigger de participante |
+| Cada um grava só a própria presença | trigger (`ORA-20220`) |
+| Jobs (expurgo) | contexto de sistema do escritório |
+
+Erros do chat: `-20220` sem permissão, `-20221` alteração não permitida,
+`-20222` limite, `-20223` participante inválido, `-20224` anexo recusado,
+`-20225` mensagem vazia ou grupo sem título.
+
+## 9. Próximas fases
+
+* **Fase 2:** `db/06j_pacotes_body_chat.sql`, job `ECLOUD_CHAT_EXPURGO`
+  (diário) e `db/testes/fase2_chat.sql` (sem HTTP; grava e apaga).
+* **Fase 3:** página 150 "Chat" em APEXlang (região própria com
+  `shared-components/static-files/chat.js` e `chat.css` na paleta Ecloud),
+  Ajax Callbacks `CHAT_SINCRONIZAR`, `CHAT_ENVIAR`, `CHAT_ANEXO`, entrada no
+  menu com selo de não lidas (polling de fundo pela página 0), campo
+  `CARGO` no cadastro de usuários; autorização `equipe-escritorio`.
+* **Fase 4:** deploy, com pedido explícito e ambiente informado.
