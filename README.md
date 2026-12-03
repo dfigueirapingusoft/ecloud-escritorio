@@ -8,7 +8,9 @@ dashboard por escritório.
 
 * Arquitetura e decisões: [docs/01-arquitetura.md](docs/01-arquitetura.md)
 * Contratos das APIs: [docs/contratos/](docs/contratos/README.md)
-* Banco: [db/](db/) (instalação em `db/instalar.sql`)
+* Banco: [db/](db/) (instalação em `db/instalar.sql`; no Autonomous Database conecte pelo serviço
+  `_tp`, porque `_high`/`_medium` podem deixar a sessão parada em `resmgr:pq queued`, ver
+  [docs/03-deploy.md](docs/03-deploy.md))
 * App APEX 26.2 em APEXlang: [apex/](apex/) – páginas e validação em [docs/02-app-apex.md](docs/02-app-apex.md)
 
 ## Status

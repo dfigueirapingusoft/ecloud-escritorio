@@ -1,11 +1,25 @@
 # Deploy – Fase 4 (workspace ECLOUD)
 
-Alvo informado pelo Daniel em 26/11/2026: Autonomous Database, serviço `mxmyaump0i1yrh6r_high`,
+Alvo informado pelo Daniel em 26/11/2026: Autonomous Database, serviço `mxmyaump0i1yrh6r_tp` para os
+scripts (veja o aviso abaixo; o ADMIN pode usar `_high` no passo 1),
 workspace APEX **ECLOUD**, schema **WKSP_ECLOUD**. Os comandos rodam no SQLcl (26.3 ou mais
 novo, por causa do `apex import` de APEXlang), a partir da raiz do repositório, no branch
 `claude/project-thread-y6n2x5` atualizado (`git pull`).
 
 A chave da API **não** aparece em nenhum passo de script: ela é digitada só no APEX (passo 3).
+
+> **Use o serviço `_tp` para rodar `db/instalar.sql` e os testes.** Nos serviços `_high` e
+> `_medium` o Resource Manager do ADB coloca as consultas em fila de paralelismo e a sessão pode
+> ficar parada sem erro em `resmgr:pq queued` (aconteceu no `05_dados_iniciais.sql` em
+> 03/12/2026). Essa sessão continua viva depois de interrompida no SQLcl e prende os triggers:
+> a rodada seguinte falha com `ORA-04021` em `RTC_CONFIG_BIU`. O `instalar.sql` já desliga o
+> paralelismo da própria sessão, mas a sessão antiga precisa ser encerrada como ADMIN:
+>
+> ```sql
+> select sid, serial#, status, event, program, logon_time
+>   from v$session where username = 'WKSP_ECLOUD' order by logon_time;
+> alter system kill session '<sid>,<serial#>' immediate;
+> ```
 
 ## 1. Como ADMIN: privilégios e proxy
 
@@ -24,7 +38,7 @@ select application_id, workspace, application_name
 ## 2. Pelo proxy: banco da aplicação
 
 ```sql
-connect "DANIEL_FIGUEIRA@PINGUSOFT.COM.BR"[WKSP_ECLOUD]@mxmyaump0i1yrh6r_high
+connect "DANIEL_FIGUEIRA@PINGUSOFT.COM.BR"[WKSP_ECLOUD]@mxmyaump0i1yrh6r_tp
 show user                -- esperado: USER is "WKSP_ECLOUD"
 @db/instalar.sql         -- termina listando objetos inválidos: esperado nenhum
 ```
