@@ -44,11 +44,11 @@ português do Brasil.
 ```
 db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+ 01b_tabelas_rural.sql,
            01c_tabelas_vitrine.sql, 01d_tabelas_assinatura.sql, 01e_tabelas_verificacao.sql, 01f_tabelas_nfsen.sql,
-           01g_tabelas_protocolo.sql, 01h_tabelas_cnpj.sql, 01i_tabelas_honorarios.sql), 02_vpd.sql,
+           01g_tabelas_protocolo.sql, 01h_tabelas_cnpj.sql, 01i_tabelas_honorarios.sql, 01j_tabelas_chat.sql), 02_vpd.sql,
            03_pacotes_spec.sql (+ 03b_pacotes_spec_rural.sql, 03c_pacotes_spec_vitrine.sql,
            03d_pacotes_spec_assinatura.sql, 03e_pacotes_spec_verificacao.sql, 03f_pacotes_spec_nfsen.sql,
            03g_pacotes_spec_protocolo.sql, 03h_pacotes_spec_cnpj.sql,
-           03i_pacotes_spec_honorarios.sql),
+           03i_pacotes_spec_honorarios.sql, 03j_pacotes_spec_chat.sql),
            04_views.sql, 05_dados_iniciais.sql,
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
            06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql,
@@ -66,6 +66,7 @@ docs/      01-arquitetura.md, 02-app-apex.md, 03-deploy.md, 04-escopo-agro.md (r
            10-protocolo.md (protocolo escritório x cliente: portal, link mágico, arquivos no R2, avisos),
            11-consulta-cnpj.md (consulta automática de CNPJ na página 21 pela BrasilAPI),
            12-honorarios.md (escritório cobra honorários dos clientes: Pix estático, Stone, Asaas; páginas 140-146; BTG/C6 pendentes),
+           13-chat-interno.md (chat da equipe: conversas, checks de leitura, anexos em BLOB, polling AJAX; página 150),
            contratos/ (OpenAPI, exemplos, lcdpr-leiaute-1.3.md, openapi-midia.json do Worker de mídia,
            openapi-stone.json = recorte da Pagar.me v5, openapi-zapi.json = recorte do send-text da Z-API,
            openapi-focus-nfsen.json = recorte dos 5 métodos da NFS-e Nacional da Focus NFe,
@@ -187,5 +188,11 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   banking só com Authorization Code (sem client credentials, sem mTLS); **um app do Ecloud (plataforma)**, cada
   escritório autoriza pelo "Conectar BTG" (decisão do Daniel em 01/12/2026). C6: portal bloqueia acesso
   automatizado, falta documentação.
+* Chat interno (`docs/13-chat-interno.md`): só a equipe (perfil CLIENTE e link mágico ficam de fora); tempo real
+  por polling AJAX (3 s com a conversa aberta, 20 s nas outras páginas), decisão do Daniel em 03/12/2026. VPD
+  `FN_CHAT`: conversa só para quem está em `CHAT_CONVERSA.MEMBROS` (`:id:id:`, mantido pelo trigger composto de
+  `CHAT_PARTICIPANTE`; as outras tabelas consultam a conversa, sem ciclo de políticas); nem admin lê conversa alheia.
+  Ordem por `SEQ` por conversa (trigger trava a conversa), nunca por identidade. Na criação o criador entra primeiro;
+  sair do grupo é no contexto de sistema do escritório. Anexos em BLOB (10 MiB, 5 por mensagem).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).

@@ -679,6 +679,9 @@ end;
 -- Cobrança de honorários do escritório aos clientes (Pix, Stone, Asaas)
 @@01i_tabelas_honorarios.sql
 
+-- Chat interno da equipe (conversas, leitura, anexos em BLOB, presença)
+@@01j_tabelas_chat.sql
+
 --------------------------------------------------------------------------------
 -- 5. TRIGGERS DE AUDITORIA
 --    Preenchem ATUALIZADO_EM/ATUALIZADO_POR e normalizam campos-chave.

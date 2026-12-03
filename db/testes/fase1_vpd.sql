@@ -78,6 +78,21 @@ declare
     l_hav     number;
     l_tabelas_honorario t_nomes := t_nomes(
         'HONORARIO_CONTA','HONORARIO_CONTRATO','HONORARIO_COBRANCA','HONORARIO_EVENTO','HONORARIO_AVISO');
+    -- chat interno (01j_tabelas_chat.sql)
+    l_cu_a    number;   -- teste_contador_a
+    l_cu_a2   number;   -- TESTE_CHAT_A2 (assistente de A)
+    l_cu_a3   number;   -- TESTE_CHAT_A3 (contador de A)
+    l_cu_por  number;   -- teste_portal_a (cliente)
+    l_cu_b    number;   -- TESTE_ADMIN_B
+    l_cnv_d   number;   -- conversa direta A x A2
+    l_cnv_g   number;   -- grupo A, A3 (A2 entra depois)
+    l_cmsg_1  number;
+    l_cmsg_2  number;
+    l_canx    number;
+    l_cseq    number;
+    l_cmemb   varchar2(4000);
+    l_tabelas_chat t_nomes := t_nomes(
+        'CHAT_CONVERSA','CHAT_PARTICIPANTE','CHAT_MENSAGEM','CHAT_ANEXO','CHAT_PRESENCA');
     -- token fictício do link mágico (64 hex); a tabela só guarda o SHA-256
     c_token   constant varchar2(64) := rpad('ab', 64, 'c0');
     l_tabelas_protocolo t_nomes := t_nomes(
@@ -1106,6 +1121,203 @@ begin
     pkg_ecloud_ctx.limpar_contexto;
     for i in 1 .. l_tabelas_honorario.count loop
         confere('sem contexto: 0 linhas em ' || l_tabelas_honorario(i), contar(l_tabelas_honorario(i)) = 0);
+    end loop;
+
+    ----------------------------------------------------------------------------
+    -- Chat interno (01j_tabelas_chat.sql)
+    -- Inclusões diretas nas tabelas (os pacotes são da fase 2): confere o
+    -- isolamento entre escritórios, a privacidade entre colegas, a numeração,
+    -- as marcas de leitura e as travas dos triggers.
+    ----------------------------------------------------------------------------
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    insert into usuario (escritorio_id, username, nome, email, perfil, cargo)
+    values (l_esc_a, 'TESTE_CHAT_A2', 'Giovana Simas', 'chat.a2@teste.local', 'ASSISTENTE', 'Assistente fiscal')
+    returning usuario_id into l_cu_a2;
+    insert into usuario (escritorio_id, username, nome, email, perfil)
+    values (l_esc_a, 'TESTE_CHAT_A3', 'Contador A3', 'chat.a3@teste.local', 'CONTADOR')
+    returning usuario_id into l_cu_a3;
+    select usuario_id into l_cu_a   from usuario where username = 'TESTE_CONTADOR_A';
+    select usuario_id into l_cu_por from usuario where username = 'TESTE_PORTAL_A';
+    select usuario_id into l_cu_b   from usuario where username = 'TESTE_ADMIN_B';
+    select count(*) into l_qtd from usuario where usuario_id = l_cu_a2 and cargo = 'Assistente fiscal';
+    confere('chat: USUARIO.CARGO gravado', l_qtd = 1);
+
+    -- contador A abre a conversa direta com A2 (criador entra em MEMBROS)
+    pkg_ecloud_ctx.definir_contexto('teste_contador_a');
+    insert into chat_conversa (tipo, chave_direta)
+    values ('DIRETA', least(l_cu_a, l_cu_a2) || ':' || greatest(l_cu_a, l_cu_a2))
+    returning conversa_id, membros into l_cnv_d, l_cmemb;
+    confere('chat: criador entra em MEMBROS', l_cmemb = ':' || l_cu_a || ':');
+    insert into chat_participante (conversa_id, usuario_id) values (l_cnv_d, l_cu_a);
+    insert into chat_participante (conversa_id, usuario_id) values (l_cnv_d, l_cu_a2);
+    select membros into l_cmemb from chat_conversa where conversa_id = l_cnv_d;
+    confere('chat: MEMBROS recalculado com os dois',
+        l_cmemb = ':' || least(l_cu_a, l_cu_a2) || ':' || greatest(l_cu_a, l_cu_a2) || ':');
+    confere('chat: segunda conversa direta com a mesma pessoa é rejeitada (ORA-00001)',
+        espera_erro(q'[insert into chat_conversa (tipo, chave_direta) values ('DIRETA', ']'
+                    || least(l_cu_a, l_cu_a2) || ':' || greatest(l_cu_a, l_cu_a2) || q'[')]', -1));
+    confere('chat: terceira pessoa na conversa direta é rejeitada (ORA-20223)',
+        espera_erro('insert into chat_participante (conversa_id, usuario_id) values ('
+                    || l_cnv_d || ', ' || l_cu_a3 || ')', -20223));
+    confere('chat: cliente do portal não participa (ORA-20223)',
+        espera_erro('insert into chat_participante (conversa_id, usuario_id) values ('
+                    || l_cnv_d || ', ' || l_cu_por || ')', -20223));
+    confere('chat: usuário de outro escritório não participa (ORA-20223)',
+        espera_erro('insert into chat_participante (conversa_id, usuario_id) values ('
+                    || l_cnv_d || ', ' || l_cu_b || ')', -20223));
+    confere('chat: grupo sem título é rejeitado (ORA-02290)',
+        espera_erro(q'[insert into chat_conversa (tipo) values ('GRUPO')]', -2290));
+
+    -- mensagens: numeração por conversa e autor = quem está conectado
+    insert into chat_mensagem (conversa_id, texto) values (l_cnv_d, 'Olá! ' || unistr('\D83D\DC4B'))
+    returning mensagem_id, seq into l_cmsg_1, l_cseq;
+    confere('chat: primeira mensagem recebe SEQ 1', l_cseq = 1);
+    insert into chat_mensagem (conversa_id, texto) values (l_cnv_d, 'Tudo certo com o fechamento?')
+    returning mensagem_id, seq into l_cmsg_2, l_cseq;
+    confere('chat: segunda mensagem recebe SEQ 2', l_cseq = 2);
+    select ultima_seq into l_cseq from chat_conversa where conversa_id = l_cnv_d;
+    confere('chat: conversa guarda a última SEQ', l_cseq = 2);
+    select count(*) into l_qtd from chat_participante
+     where conversa_id = l_cnv_d and usuario_id = l_cu_a and ultima_lida_seq = 2 and ultima_entregue_seq = 2;
+    confere('chat: autor já leu as próprias mensagens', l_qtd = 1);
+    select count(*) into l_qtd from chat_mensagem where mensagem_id = l_cmsg_1 and escritorio_id = l_esc_a and autor_usuario_id = l_cu_a;
+    confere('chat: mensagem herdou escritório e autor', l_qtd = 1);
+    confere('chat: mensagem em nome de outro é rejeitada (ORA-20220)',
+        espera_erro(q'[insert into chat_mensagem (conversa_id, autor_usuario_id, texto) values (]'
+                    || l_cnv_d || ', ' || l_cu_a2 || q'[, 'falsa')]', -20220));
+    confere('chat: mensagem vazia é rejeitada (ORA-02290)',
+        espera_erro('insert into chat_mensagem (conversa_id) values (' || l_cnv_d || ')', -2290));
+    confere('chat: texto acima de 4000 caracteres é rejeitado (ORA-02290)',
+        espera_erro(q'[declare l clob; begin l := rpad('x', 4000, 'x') || 'x'; insert into chat_mensagem (conversa_id, texto) values (]'
+                    || l_cnv_d || ', l); end;', -2290));
+    confere('chat: mensagem não é excluída pela tela (ORA-20221)',
+        espera_erro('delete from chat_mensagem where mensagem_id = ' || l_cmsg_1, -20221));
+    confere('chat: numeração da mensagem não muda (ORA-20221)',
+        espera_erro('update chat_mensagem set seq = 9 where mensagem_id = ' || l_cmsg_1, -20221));
+    confere('chat: tipo da conversa não muda (ORA-20221)',
+        espera_erro(q'[update chat_conversa set tipo = 'GRUPO', titulo = 'x', chave_direta = null where conversa_id = ]' || l_cnv_d, -20221));
+    confere('chat: A não marca leitura no lugar de A2 (ORA-20220)',
+        espera_erro('update chat_participante set ultima_lida_seq = 2 where conversa_id = '
+                    || l_cnv_d || ' and usuario_id = ' || l_cu_a2, -20220));
+
+    -- anexo pendente: tamanho calculado, nome sem pasta, MIME conferido
+    insert into chat_anexo (conversa_id, nome_arquivo, mime_type, conteudo)
+    values (l_cnv_d, 'C:\Users\x\balancete.pdf', 'Application/PDF', utl_raw.cast_to_raw('%PDF-1.4 teste'))
+    returning anexo_id into l_canx;
+    select count(*) into l_qtd from chat_anexo
+     where anexo_id = l_canx and tamanho = 14 and nome_arquivo = 'balancete.pdf'
+       and mime_type = 'application/pdf' and mensagem_id is null and autor_usuario_id = l_cu_a;
+    confere('chat: anexo pendente com tamanho, nome e MIME normalizados', l_qtd = 1);
+    confere('chat: anexo com MIME inválido é rejeitado (ORA-02290)',
+        espera_erro(q'[insert into chat_anexo (conversa_id, nome_arquivo, mime_type, conteudo) values (]'
+                    || l_cnv_d || q'[, 'a.bin', 'nada', utl_raw.cast_to_raw('x'))]', -2290));
+    update chat_anexo set mensagem_id = l_cmsg_2 where anexo_id = l_canx;
+    update chat_mensagem set qtd_anexos = 1 where mensagem_id = l_cmsg_2;
+    confere('chat: autor vincula o anexo à mensagem', sql%rowcount = 1);
+    confere('chat: anexo vinculado não troca de mensagem (ORA-20221)',
+        espera_erro('update chat_anexo set mensagem_id = ' || l_cmsg_1 || ' where anexo_id = ' || l_canx, -20221));
+
+    -- grupo: A cria, entra primeiro e inclui A3
+    insert into chat_conversa (tipo, titulo) values ('GRUPO', '  Fechamento mensal  ')
+    returning conversa_id into l_cnv_g;
+    insert into chat_participante (conversa_id, usuario_id, papel) values (l_cnv_g, l_cu_a, 'admin');
+    insert into chat_participante (conversa_id, usuario_id) values (l_cnv_g, l_cu_a3);
+    select count(*) into l_qtd from chat_conversa
+     where conversa_id = l_cnv_g and titulo = 'Fechamento mensal' and criado_por_usuario_id = l_cu_a;
+    confere('chat: grupo com título aparado e criador', l_qtd = 1);
+    select count(*) into l_qtd from chat_participante where conversa_id = l_cnv_g and usuario_id = l_cu_a and papel = 'ADMIN';
+    confere('chat: papel normalizado (ADMIN)', l_qtd = 1);
+    insert into chat_mensagem (conversa_id, texto) values (l_cnv_g, 'Reunião às 15h')
+    returning seq into l_cseq;
+    confere('chat: numeração é por conversa (grupo começa em 1)', l_cseq = 1);
+    insert into chat_presenca (usuario_id) values (l_cu_a);
+    confere('chat: A registra a própria presença', sql%rowcount = 1);
+    confere('chat: A não registra presença de A2 (ORA-20220)',
+        espera_erro('insert into chat_presenca (usuario_id) values (' || l_cu_a2 || ')', -20220));
+
+    -- A2: vê a conversa direta, não vê o grupo; marca leitura
+    pkg_ecloud_ctx.definir_contexto('TESTE_CHAT_A2');
+    select count(*) into l_qtd from chat_conversa;
+    confere('chat: A2 vê só a conversa direta (1)', l_qtd = 1);
+    select count(*) into l_qtd from chat_mensagem;
+    confere('chat: A2 vê as 2 mensagens da direta', l_qtd = 2);
+    select count(*) into l_qtd from chat_anexo;
+    confere('chat: A2 vê o anexo da direta', l_qtd = 1);
+    select count(*) into l_qtd from chat_participante where conversa_id = l_cnv_g;
+    confere('chat: A2 não vê participantes do grupo', l_qtd = 0);
+    update chat_participante set ultima_lida_seq = 1 where conversa_id = l_cnv_d and usuario_id = l_cu_a2;
+    select count(*) into l_qtd from chat_participante
+     where conversa_id = l_cnv_d and usuario_id = l_cu_a2 and ultima_lida_seq = 1 and ultima_entregue_seq = 1;
+    confere('chat: ler marca também como entregue', l_qtd = 1);
+    update chat_participante set ultima_entregue_seq = 2 where conversa_id = l_cnv_d and usuario_id = l_cu_a2;
+    update chat_participante set ultima_lida_seq = 0, ultima_entregue_seq = 0 where conversa_id = l_cnv_d and usuario_id = l_cu_a2;
+    select count(*) into l_qtd from chat_participante
+     where conversa_id = l_cnv_d and usuario_id = l_cu_a2 and ultima_lida_seq = 1 and ultima_entregue_seq = 2;
+    confere('chat: marcas de entrega e leitura não regridem', l_qtd = 1);
+    confere('chat: A2 não edita mensagem de A (ORA-20220)',
+        espera_erro(q'[update chat_mensagem set texto = 'alterado' where mensagem_id = ]' || l_cmsg_1, -20220));
+    confere('chat: A2 não escreve no grupo de que não participa (ORA-20220)',
+        espera_erro(q'[insert into chat_mensagem (conversa_id, texto) values (]' || l_cnv_g || q'[, 'intrusa')]', -20220));
+    confere('chat: A2 não remove anexo de A (ORA-20220)',
+        espera_erro('delete from chat_anexo where anexo_id = ' || l_canx, -20220));
+    select count(*) into l_qtd from chat_presenca where usuario_id = l_cu_a;
+    confere('chat: A2 vê a presença de A (mesmo escritório)', l_qtd = 1);
+
+    -- A apaga a própria mensagem: texto some e não volta
+    pkg_ecloud_ctx.definir_contexto('teste_contador_a');
+    update chat_mensagem set texto = null, apagada_em = systimestamp where mensagem_id = l_cmsg_1;
+    confere('chat: autor apaga a própria mensagem', sql%rowcount = 1);
+    confere('chat: mensagem apagada não volta (ORA-20221)',
+        espera_erro(q'[update chat_mensagem set texto = 'voltei', apagada_em = null where mensagem_id = ]' || l_cmsg_1, -20221));
+
+    -- A3: vê só o grupo
+    pkg_ecloud_ctx.definir_contexto('TESTE_CHAT_A3');
+    select count(*) into l_qtd from chat_conversa;
+    confere('chat: A3 vê só o grupo (1)', l_qtd = 1);
+    select count(*) into l_qtd from chat_mensagem where conversa_id = l_cnv_d;
+    confere('chat: A3 não lê a conversa direta de A com A2', l_qtd = 0);
+    select count(*) into l_qtd from chat_anexo;
+    confere('chat: A3 não vê o anexo da direta', l_qtd = 0);
+    confere('chat: A3 não escreve na conversa direta alheia (ORA-20220)',
+        espera_erro(q'[insert into chat_mensagem (conversa_id, texto) values (]' || l_cnv_d || q'[, 'intruso')]', -20220));
+
+    -- saída do grupo (o pacote faz no contexto de sistema do escritório)
+    pkg_ecloud_ctx.definir_contexto_sistema(l_esc_a);
+    update chat_participante set saiu_em = systimestamp where conversa_id = l_cnv_g and usuario_id = l_cu_a3;
+    select membros into l_cmemb from chat_conversa where conversa_id = l_cnv_g;
+    confere('chat: quem sai deixa MEMBROS', l_cmemb = ':' || l_cu_a || ':');
+    pkg_ecloud_ctx.definir_contexto('TESTE_CHAT_A3');
+    select count(*) into l_qtd from chat_conversa;
+    confere('chat: A3 não vê mais o grupo depois de sair', l_qtd = 0);
+
+    -- admin da plataforma no escritório A: não lê conversas da equipe
+    pkg_ecloud_ctx.definir_contexto('TESTE_PLATAFORMA');
+    select count(*) into l_qtd from chat_conversa;
+    confere('chat: admin da plataforma não vê conversas alheias', l_qtd = 0);
+    select count(*) into l_qtd from chat_mensagem;
+    confere('chat: admin da plataforma não lê mensagens alheias', l_qtd = 0);
+
+    -- escritório B: nada do chat de A
+    pkg_ecloud_ctx.definir_contexto('TESTE_ADMIN_B');
+    for i in 1 .. l_tabelas_chat.count loop
+        confere('chat: B vê 0 linhas em ' || l_tabelas_chat(i), contar(l_tabelas_chat(i)) = 0);
+    end loop;
+    confere('chat: B não cria conversa no escritório A (ORA-28115)',
+        espera_erro(q'[insert into chat_conversa (escritorio_id, tipo, titulo) values (]' || l_esc_a || q'[, 'GRUPO', 'Invasor')]', -28115));
+
+    -- sistema com escritório (jobs): vê o escritório inteiro
+    pkg_ecloud_ctx.definir_contexto_sistema(l_esc_a);
+    select count(*) into l_qtd from chat_conversa where conversa_id in (l_cnv_d, l_cnv_g);
+    confere('chat: sistema do escritório vê todas as conversas (2)', l_qtd = 2);
+
+    -- portal do cliente e sem contexto: nada
+    pkg_ecloud_ctx.definir_contexto('teste_portal_a');
+    for i in 1 .. l_tabelas_chat.count loop
+        confere('chat: portal vê 0 linhas em ' || l_tabelas_chat(i), contar(l_tabelas_chat(i)) = 0);
+    end loop;
+    pkg_ecloud_ctx.limpar_contexto;
+    for i in 1 .. l_tabelas_chat.count loop
+        confere('chat: sem contexto, 0 linhas em ' || l_tabelas_chat(i), contar(l_tabelas_chat(i)) = 0);
     end loop;
 
     ----------------------------------------------------------------------------
