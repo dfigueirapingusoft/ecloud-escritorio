@@ -202,7 +202,10 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   (download), callbacks `CHAT_SINCRONIZAR`/`CHAT_ENVIAR`/`CHAT_ANEXO`/`CHAT_ACAO` (respondem `{"erro"}`), selo pelo
   `chat-selo.js` (app inteiro) com o marcador `#ecChatSelo` da página 0. Conversa com cliente (tipo `CLIENTE`, uma por
   cliente, seção 12 do doc): toda a equipe vê e responde (caixa comum, decisão do Daniel em 04/12/2026), o portal vê só a
-  do próprio cliente, o link mágico nada; `AUTOR_NOME` na mensagem porque o portal não lê `USUARIO` da equipe.
+  do próprio cliente, o link mágico nada; `AUTOR_NOME` na mensagem e `CHAT_PARTICIPANTE.LADO` porque o portal não lê
+  `USUARIO` da equipe. Checks da CLIENTE pela marca mais adiantada do outro lado; não lidas pela do próprio lado (colega
+  leu = lida para a equipe). Equipe vira participante ao abrir/ler/enviar. Excluir conversa = para todos (grupo: admin do
+  grupo; direta: os dois; cliente: perfil ADMINISTRADOR), no contexto de sistema.
 * ADB: rode instalar e testes pelo serviço `_tp`; em `_high`/`_medium` a sessão pode parar em `resmgr:pq queued`
   (os scripts desligam o paralelismo da própria sessão).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue

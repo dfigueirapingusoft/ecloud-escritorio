@@ -1350,7 +1350,8 @@ begin
         espera_erro(q'[insert into chat_conversa (tipo, cliente_id) values ('CLIENTE', ]' || l_cli_a2 || ')', -20220));
     insert into chat_conversa (tipo, cliente_id) values ('CLIENTE', l_cli_a)
     returning conversa_id into l_cnv_c;
-    insert into chat_participante (conversa_id, usuario_id) values (l_cnv_c, l_cu_por);
+    -- LADO informado pela tela é ignorado: o trigger grava pelo perfil
+    insert into chat_participante (conversa_id, usuario_id, lado) values (l_cnv_c, l_cu_por, 'EQUIPE');
     insert into chat_mensagem (conversa_id, texto) values (l_cnv_c, 'Bom dia! Enviei a nota de novembro.')
     returning mensagem_id into l_cmsg_c;
     select count(*) into l_qtd from chat_mensagem
@@ -1384,6 +1385,13 @@ begin
     insert into chat_participante (conversa_id, usuario_id, papel) values (l_cnv_c, l_cu_a2, 'ADMIN');
     select count(*) into l_qtd from chat_participante where conversa_id = l_cnv_c and usuario_id = l_cu_a2 and papel = 'MEMBRO';
     confere('chat cliente: participante da conversa do cliente é sempre MEMBRO', l_qtd = 1);
+    select count(*) into l_qtd from chat_participante
+     where conversa_id = l_cnv_c
+       and ((usuario_id = l_cu_a2 and lado = 'EQUIPE') or (usuario_id = l_cu_por and lado = 'CLIENTE'));
+    confere('chat cliente: LADO pelo perfil (equipe e cliente)', l_qtd = 2);
+    confere('chat cliente: LADO não muda (ORA-20221)',
+        espera_erro(q'[update chat_participante set lado = 'CLIENTE' where conversa_id = ]' || l_cnv_c
+                    || ' and usuario_id = ' || l_cu_a2, -20221));
     insert into chat_mensagem (conversa_id, texto) values (l_cnv_c, 'Recebida, obrigada!')
     returning mensagem_id into l_cmsg_e;
     select count(*) into l_qtd from chat_mensagem where mensagem_id = l_cmsg_e and autor_nome = 'Giovana Simas';

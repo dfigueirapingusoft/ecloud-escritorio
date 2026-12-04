@@ -16,16 +16,17 @@
 -- para de chamar com a aba oculta.
 --
 -- Contexto: todas as rotinas usam o usuário do contexto (PKG_ECLOUD_CTX) e
--- passam pelo VPD (PKG_RTC_VPD.FN_CHAT). Só a saída de grupo e o expurgo
--- trocam por um instante para o contexto de sistema do escritório
--- (pkg_ecloud_ctx.guardar/restaurar).
+-- passam pelo VPD (PKG_RTC_VPD.FN_CHAT). Só a saída de grupo, a exclusão da
+-- conversa e o expurgo trocam por um instante para o contexto de sistema do
+-- escritório (pkg_ecloud_ctx.guardar/restaurar).
 --
 -- Quem chama o quê:
 --   * Equipe: tudo. Nas conversas CLIENTE do escritório entra como
 --     participante na primeira vez que abre, envia ou lê (caixa comum).
---   * Portal (perfil CLIENTE): MINHA_CONVERSA, ENVIAR, EDITAR, APAGAR,
---     RECEBER_ANEXO, DESCARTAR_ANEXO, MARCAR_*, REGISTRAR_PRESENCA,
---     NAO_LIDAS, SINCRONIZAR, MENSAGENS_JSON e BAIXAR_ANEXO, sempre só na
+--   * Portal (perfil CLIENTE): MINHA_CONVERSA, DEFINIR_PREFERENCIAS,
+--     ENVIAR, EDITAR, APAGAR, RECEBER_ANEXO, DESCARTAR_ANEXO, MARCAR_*,
+--     REGISTRAR_PRESENCA, NAO_LIDAS, SINCRONIZAR, MENSAGENS_JSON e
+--     BAIXAR_ANEXO, sempre só na
 --     conversa do próprio cliente. O resto (grupos, direta, listas da
 --     equipe) devolve -20220.
 --   * Link mágico: -20220 em tudo.
@@ -133,6 +134,13 @@ as
     -- equipe e o link mágico. Não faz commit.
     function minha_conversa return number;
 
+    -- Exclui a conversa para todos: mensagens, anexos e participantes somem
+    -- (não volta). Só a equipe: GRUPO pelo ADMIN do grupo, DIRETA por
+    -- qualquer uma das duas pessoas, CLIENTE só pelo perfil ADMINISTRADOR do
+    -- escritório (-20220). Apaga no contexto de sistema do escritório
+    -- (guardar/restaurar). Não faz commit.
+    procedure excluir_conversa(p_conversa_id in number);
+
     -- Preferências de quem está conectado na conversa ('S'/'N'; nulo mantém).
     procedure definir_preferencias(
         p_conversa_id in number,
@@ -211,6 +219,9 @@ as
     -- tem (0 = carga inicial com as últimas C_PAGINA_MENSAGENS).
     -- p_lista = 'N' omite a lista de conversas (rodada só do selo). Não faz
     -- commit: o APEX grava a presença e as marcas ao fim da chamada AJAX.
+    -- Portal: nunca devolve a lista; com a conversa aberta devolve também
+    -- titulo (nome do escritório) e participantes vazio. Na conversa CLIENTE
+    -- a leitura é a do outro lado e a equipe entra como participante.
     function sincronizar(
         p_conversa_id in number   default null,
         p_desde_seq   in number   default 0,
@@ -228,7 +239,8 @@ as
         p_busca  in varchar2 default null) return clob;
 
     -- Mensagens da conversa com SEQ > p_desde_seq, ou as C_PAGINA_MENSAGENS
-    -- anteriores a p_antes_seq (rolar para cima). Com anexos (sem conteúdo).
+    -- anteriores a p_antes_seq (rolar para cima). Com anexos (sem conteúdo),
+    -- autor (AUTOR_NOME gravado na mensagem) e lado (EQUIPE/CLIENTE).
     function mensagens_json(
         p_conversa_id in number,
         p_desde_seq   in number default 0,
@@ -238,10 +250,11 @@ as
     -- CLIENTE e sem quem está conectado), com cargo, iniciais e online.
     function usuarios_json(p_busca in varchar2 default null) return clob;
 
-    -- Clientes do escritório com ao menos uma pessoa ativa no portal, para
-    -- "nova conversa > cliente" (equipe): [{clienteId, nome, cnpj,
-    -- conversaId (se já existe), pessoas, online}]. Busca na razão social e
-    -- no CNPJ.
+    -- Clientes ativos do escritório para "nova conversa > cliente" (equipe):
+    -- [{clienteId, nome, fantasia, iniciais, cnpj, conversaId (se já existe),
+    -- pessoas, online}]. pessoas = pessoas ativas no portal; com 0 a tela
+    -- mostra o cliente desabilitado (ABRIR_CLIENTE recusa com -20223). Busca
+    -- na razão social, no nome fantasia e no CNPJ (3+ caracteres); até 200.
     function clientes_json(p_busca in varchar2 default null) return clob;
 
     -- Iniciais para o avatar ("Giovana Simas" -> "GS", "Ana" -> "AN").

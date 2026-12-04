@@ -196,6 +196,9 @@ begin
     --                        visível). Nunca maior que a entregue; nenhuma
     --                        das duas regride (trigger).
     --    FIXADA, SILENCIADA  preferências da pessoa na lista.
+    --    LADO                EQUIPE ou CLIENTE (pessoa do portal), pelo
+    --                        trigger; os checks da conversa CLIENTE são por
+    --                        lado.
     --    Sem ON DELETE CASCADE da conversa: o trigger que recalcula MEMBROS
     --    atualizaria a conversa no meio da exclusão dela (ORA-04091). O
     --    expurgo apaga os participantes antes da conversa.
@@ -214,14 +217,42 @@ begin
             lida_em              timestamp with local time zone,
             fixada               varchar2(1 char)    default on null 'N' not null,
             silenciada           varchar2(1 char)    default on null 'N' not null,
+            lado                 varchar2(10 char)   default on null 'EQUIPE' not null,
             constraint chat_participante_pk primary key (conversa_id, usuario_id),
             constraint chat_participante_papel_ck check (papel in ('ADMIN','MEMBRO')),
             constraint chat_participante_seq_ck check (ultima_lida_seq >= 0 and ultima_lida_seq <= ultima_entregue_seq),
             constraint chat_participante_fix_ck check (fixada in ('S','N')),
             constraint chat_participante_sil_ck check (silenciada in ('S','N')),
+            constraint chat_participante_lado_ck check (lado in ('EQUIPE','CLIENTE')),
             constraint chat_participante_conv_fk foreign key (conversa_id, escritorio_id) references chat_conversa (conversa_id, escritorio_id),
             constraint chat_participante_usu_fk foreign key (usuario_id, escritorio_id) references usuario (usuario_id, escritorio_id)
         )]');
+    -- LADO (04/12/2026): EQUIPE ou CLIENTE (pessoa do portal), gravado pelo
+    -- trigger a partir do perfil. Os checks da conversa CLIENTE são por lado
+    -- e o portal não lê USUARIO da equipe (VPD), então o lado fica na linha.
+    -- Instalação anterior: as linhas de quem tem perfil CLIENTE viram CLIENTE
+    -- (trigger desligado só aqui; ele recusa mudar o lado).
+    ddl(q'[alter table chat_participante add (lado varchar2(10 char) default on null 'EQUIPE' not null)]');
+    ddl(q'[alter table chat_participante add constraint chat_participante_lado_ck check (lado in ('EQUIPE','CLIENTE'))]');
+    declare
+        e_sem_trigger exception; pragma exception_init(e_sem_trigger, -4080);
+    begin
+        begin
+            execute immediate 'alter trigger chat_participante_biud disable';
+        exception
+            when e_sem_trigger then null;
+        end;
+        execute immediate q'[
+            update chat_participante p
+               set lado = 'CLIENTE'
+             where lado <> 'CLIENTE'
+               and exists (select 1 from usuario u where u.usuario_id = p.usuario_id and u.perfil = 'CLIENTE')]';
+        begin
+            execute immediate 'alter trigger chat_participante_biud enable';
+        exception
+            when e_sem_trigger then null;
+        end;
+    end;
     ddl('create index chat_participante_usu_ix on chat_participante (usuario_id, escritorio_id, saiu_em)');
     ddl(q'[comment on table chat_participante is 'Participante de uma conversa do chat e as marcas de entrega e leitura (números de CHAT_MENSAGEM.SEQ).']');
 
@@ -486,6 +517,8 @@ begin
            and (l_tipo <> 'CLIENTE' or nvl(l_cli_usu, -1) <> nvl(l_cli_cnv, -2)) then
             raise_application_error(-20223, 'O chat interno é só da equipe; o cliente fala só na conversa do próprio cliente.');
         end if;
+        -- lado da pessoa (checks da conversa CLIENTE); nunca vem da tela
+        :new.lado := case when l_perfil = 'CLIENTE' then 'CLIENTE' else 'EQUIPE' end;
         if l_tipo = 'CLIENTE' then
             :new.papel := 'MEMBRO';
         elsif l_tipo = 'DIRETA' then
@@ -497,8 +530,9 @@ begin
     else
         if :new.conversa_id <> :old.conversa_id
            or :new.usuario_id <> :old.usuario_id
-           or :new.escritorio_id <> :old.escritorio_id then
-            raise_application_error(-20221, 'Participante não muda de conversa nem de pessoa.');
+           or :new.escritorio_id <> :old.escritorio_id
+           or :new.lado <> :old.lado then
+            raise_application_error(-20221, 'Participante não muda de conversa, de pessoa nem de lado.');
         end if;
 
         -- marcas nunca voltam; lida implica entregue
