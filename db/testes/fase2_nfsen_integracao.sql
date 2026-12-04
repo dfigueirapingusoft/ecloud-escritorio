@@ -23,6 +23,10 @@
 --   ex.: @db/testes/fase2_nfsen_integracao.sql 12345678000123 4314902 010701 11444777000161 S
 --------------------------------------------------------------------------------
 set serveroutput on size unlimited
+-- ADB: sem paralelismo nesta sessão (nos serviços _high/_medium a sessão pode
+-- ficar parada em "resmgr:pq queued"; o ideal é o serviço _tp).
+alter session disable parallel query;
+alter session disable parallel dml;
 set verify off
 define cnpj_prestador = &1
 define ibge = &2
