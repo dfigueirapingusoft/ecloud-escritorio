@@ -37,4 +37,44 @@ page 0 (
             ]
         }
     )
+
+    region chat-selo (
+        name: Selo do chat
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                -- Marcador do polling de fundo do chat (chat-selo.js): a cada 20 s
+                -- pergunta as não lidas (selo no menu) e marca as mensagens como
+                -- entregues. Só para a equipe; a página do chat (150) faz o próprio polling.
+                return '<span id="ecChatSelo" hidden data-poll="'
+                       || pkg_ecloud_chat.c_poll_fundo_ms || '"></span>';
+                ```
+        }
+        layout {
+            sequence: 90
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
+        serverSideCondition {
+            type: currentPageNotInList
+            pages: [
+                110
+                111
+                112
+                113
+                133
+                134
+                150
+                151
+                9999
+            ]
+        }
+    )
 )

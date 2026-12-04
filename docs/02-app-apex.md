@@ -85,6 +85,10 @@ editável e gráficos seguem o `example-1`.
 | 144 | Cobranças de honorários | equipe | **Gerar o mês** (`gerar_competencia`, com ou sem emitir; Contador ou Administrador) e relatório interativo das cobranças; **Nova cobrança avulsa**. |
 | 145 | Cobrança de honorários | equipe | Resumo, QR Code e copia e cola do Pix (**Copiar Pix**), linha digitável, **Abrir boleto ou link**, **Emitir**, **Atualizar situação**, **Cancelar** e **Desfazer a baixa** com motivo, **Dar baixa** e linha do tempo (`HONORARIO_EVENTO`). |
 | 146 | Cobrança avulsa | Contador ou Administrador | Modal: cliente, descrição, valor, vencimento, meio, conta, forma e **Emitir agora** (`gerar_avulsa` + `emitir`). |
+| 150 | Chat | equipe | Chat interno (docs/13-chat-interno.md): lista de conversas com busca e filtros **Todas**, **Não lidas** e **Grupos**, avatar com iniciais, online e cargo; conversa com bolhas, separador de data, checks (cinza, dois cinza, dois azuis), anexos, emoticons, editar e apagar a própria mensagem; **Nova** conversa ou grupo; menu da conversa (fixar, silenciar, participantes, renomear, adicionar, sair). Tudo pelo `chat.js` e pelos Ajax Callbacks `CHAT_*`. |
+| 151 | Baixar anexo do chat | equipe | Sem tela: `pkg_ecloud_chat.baixar_anexo` (VPD; anexo alheio dá 404). Itens sem checksum porque o link é montado no navegador. |
+| 0 (chat) | Página global | equipe | Marcador `#ecChatSelo`: o `chat-selo.js` (carregado no app inteiro) consulta as não lidas a cada 20 s e põe o selo no item **Chat** do menu e no título da aba. |
+| 13 (cargo) | Usuário | Administrador | Campo **Cargo** (aparece no chat abaixo do nome). |
 | 21 (honorários) | Cliente | equipe | Faixa com os contratos ativos, cobranças em aberto, vencidas e último pagamento, com link para a 144. |
 | 21 (portal) | Cliente | Administrador/Contador | Celular e canais dos avisos do contato; região **Acesso ao portal**: pessoas, convite (`convidar`), reenviar, ativar e desativar. |
 | 9999 | Entrar | público | Cartão de vidro com o logo, links **Esqueci a senha** e **Cadastre seu escritório** e, à esquerda, a vitrine: carrossel de anúncios e depoimentos aprovados (docs/06-vitrine-login.md). |

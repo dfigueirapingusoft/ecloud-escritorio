@@ -135,6 +135,38 @@ page 13 (
         }
     )
 
+    pageItem P13_CARGO (
+        type: textField
+        label {
+            label: Cargo
+            alignment: right
+        }
+        layout {
+            sequence: 35
+            region: @usuario
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: [
+                #DEFAULT#
+                t-Form-fieldContainer--stretchInputs
+            ]
+        }
+        validation {
+            maxLength: 80
+        }
+        source {
+            formRegion: @usuario
+            column: CARGO
+            dataType: varchar2
+        }
+        help {
+            inlineHelpText: Aparece no chat interno abaixo do nome (ex.: Contadora, Analista fiscal).
+        }
+    )
+
     pageItem P13_EMAIL (
         type: textField
         label {

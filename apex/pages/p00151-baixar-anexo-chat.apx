@@ -1,0 +1,82 @@
+page 151 (
+    name: Baixar anexo do chat
+    alias: BAIXAR-ANEXO-CHAT
+    title: Baixar anexo do chat
+    pageGroup: @chat
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+        pageAccessProtection: unrestricted
+    }
+
+    region download (
+        name: Download
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <p>Preparando o download...</p>
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P151_ANEXO_ID (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @download
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: unrestricted
+        }
+    )
+
+    pageItem P151_INLINE (
+        type: hidden
+        layout {
+            sequence: 20
+            region: @download
+            slot: regionBody
+        }
+        security {
+            sessionStateProtection: unrestricted
+        }
+    )
+
+    process baixar-anexo (
+        name: Baixar anexo
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                -- Links montados pelo chat.js (o id vem do navegador, por isso sem
+                -- checksum). BAIXAR_ANEXO passa pelo VPD: anexo de conversa de que a
+                -- pessoa não participa, ou pendente de outra pessoa, devolve 404.
+                -- Imagem e PDF abrem no navegador com P151_INLINE = S; o resto baixa.
+                pkg_ecloud_chat.baixar_anexo(
+                    p_anexo_id => to_number(:P151_ANEXO_ID default null on conversion error),
+                    p_inline   => case :P151_INLINE when 'S' then 'S' else 'N' end);
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        advanced {
+            executionMappingIdentifier: 8432315993378625258
+        }
+    )
+
+)

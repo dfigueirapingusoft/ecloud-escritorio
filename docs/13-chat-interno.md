@@ -8,8 +8,9 @@ data). Modelo e tempo real por polling AJAX aprovados pelo Daniel em
 03/12/2026.
 
 **Fase 1:** modelo de dados, VPD, specs e testes (aprovada em 04/12/2026).
-**Fase 2:** body e testes (seção 9). A página APEXlang (fase 3) e o deploy
-(fase 4) seguem com aprovação a cada fase.
+**Fase 2:** body e testes (seção 9), aprovada em 04/12/2026.
+**Fase 3:** página 150 em APEXlang (seção 10). O deploy (fase 4) só com
+pedido e ambiente informados.
 
 * DDL: `db/01j_tabelas_chat.sql`; VPD: `db/02_vpd.sql` (`PKG_RTC_VPD.FN_CHAT`);
   spec: `db/03j_pacotes_spec_chat.sql` (`PKG_ECLOUD_CHAT`); teste:
@@ -175,8 +176,9 @@ mesmos campos (`USUARIOS_JSON`: `usuarioId`, `nome`, `iniciais`, `cargo`,
 * Extensões aceitas: pdf, png, jpg, jpeg, gif, webp, txt, csv, xml, json,
   doc, docx, xls, xlsx, ppt, pptx, odt, ods, zip. O pacote confere o MIME
   contra a extensão (`ORA-20224`).
-* Upload por AJAX em partes (base64 em `f01`, padrão do APEX para arquivos
-  grandes), montado num BLOB por `RECEBER_ANEXO`. O anexo fica pendente até o
+* Upload por AJAX: o `chat.js` lê o arquivo em base64 e manda em `p_clob_01`
+  para o callback `CHAT_ANEXO`, que monta o BLOB
+  (`apex_web_service.clobbase642blob`) e chama `RECEBER_ANEXO`. O anexo fica pendente até o
   envio; o job `EXPURGAR` apaga os esquecidos depois de 24 h.
 * Download só por `BAIXAR_ANEXO`, que passa pelo VPD (anexo de conversa
   alheia dá 404). Imagem e PDF abrem no navegador (`inline`); o resto baixa.
@@ -223,11 +225,33 @@ Erros do chat: `-20220` sem permissão, `-20221` alteração não permitida,
 * Job: `exec pkg_ecloud_chat.criar_jobs` cria `ECLOUD_CHAT_EXPURGO` (3h).
 * Teste: `db/testes/fase2_chat.sql` (sem commit; tudo desfeito no fim).
 
-## 10. Próximas fases
+## 10. Fase 3: página 150
 
-* **Fase 3:** página 150 "Chat" em APEXlang (região própria com
-  `shared-components/static-files/chat.js` e `chat.css` na paleta Ecloud),
-  Ajax Callbacks `CHAT_SINCRONIZAR`, `CHAT_ENVIAR`, `CHAT_ANEXO`, entrada no
-  menu com selo de não lidas (polling de fundo pela página 0), campo
-  `CARGO` no cadastro de usuários; autorização `equipe-escritorio`.
-* **Fase 4:** deploy, com pedido explícito e ambiente informado.
+| Peça | Onde | O que faz |
+|---|---|---|
+| Página 150 "Chat" | `apex/pages/p00150-chat.apx` | Região com o contêiner `#ecChat` (limites e links de anexo em `data-*`, tirados das constantes do pacote); `chat.js` e `chat.css` só nesta página |
+| Página 151 | `apex/pages/p00151-baixar-anexo-chat.apx` | Download e visualização (`P151_INLINE = S`) pelo `BAIXAR_ANEXO` |
+| `CHAT_SINCRONIZAR` | `app-processes.apx` | `x01` conversa, `x02` maior SEQ na tela, `x03` aba visível, `x04` lista |
+| `CHAT_ENVIAR` | idem | `x01` conversa, `x02` UUID, `p_clob_01` texto, `f01` anexos |
+| `CHAT_ANEXO` | idem | `x01` conversa, `x02` nome, `x03` MIME, `p_clob_01` base64 |
+| `CHAT_ACAO` | idem | `x01` ação: USUARIOS, ABRIR_DIRETA, CRIAR_GRUPO, RENOMEAR, ADICIONAR, REMOVER, PROMOVER, SAIR, PREFERENCIAS, ANTERIORES, EDITAR, APAGAR, DESCARTAR_ANEXO |
+| Selo no menu | `p00000-global-page.apx` + `chat-selo.js` (app inteiro) | Polling de 20 s fora da página 150; selo no item **Chat** e "(3)" no título da aba |
+| Cargo | página 13 | Campo `P13_CARGO` |
+
+* Os quatro callbacks levam a autorização `equipe-escritorio` e respondem
+  `{"erro": "..."}` em vez de levantar erro: os `-20220` a `-20225` vão com a
+  mensagem do pacote; o resto vai só para o debug do APEX.
+* O `chat.js` reaproveita o nó de cada mensagem já desenhada (imagem não é
+  baixada de novo) e só redesenha a lista e o cabeçalho quando algo mudou.
+* Edição e exclusão feitas por outra pessoa: o polling traz só SEQ novas, então
+  a cada 10 ciclos (30 s) relê as últimas 50 mensagens; depois da própria edição
+  ou exclusão, relê na hora.
+* Enter envia, Shift+Enter quebra linha, Esc cancela a edição. Arrastar ou
+  colar arquivos (inclusive imagem copiada) anexa. A conversa aberta fica na
+  URL (`#conversa=41`).
+* No celular (até 768 px) aparece uma coluna de cada vez, com botão de voltar.
+
+## 11. Próxima fase
+
+* **Fase 4:** deploy, com pedido explícito e ambiente informado. Depois do
+  import, `exec pkg_ecloud_chat.criar_jobs` se o job de expurgo ainda não existe.

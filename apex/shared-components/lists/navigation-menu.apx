@@ -725,6 +725,34 @@ list navigation-menu (
         }
     )
 
+    entry chat (
+        label: Chat
+        icon {
+            imageIconCssClasses: fa-comments-o
+        }
+        layout {
+            sequence: 26
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                150
+                151
+            ]
+        }
+        link {
+            target: {
+                page: 150
+            }
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
+        comments {
+            comments: O selo de não lidas é posto pelo chat-selo.js (polling de fundo da página 0).
+        }
+    )
+
     entry meus-protocolos (
         label: Meus protocolos
         icon {
