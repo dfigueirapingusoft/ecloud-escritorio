@@ -15,7 +15,7 @@ editável e gráficos seguem o `example-1`.
 | Suporte multi-escritório | O administrador da plataforma escolhe outro escritório na página Escritórios; o item de aplicação `F_ESCRITORIO_ATIVO` (protegido) é aplicado com `trocar_escritorio` no Initialization Code. |
 | Erros | `errorHandlingFunctionName` = `pkg_ecloud_util.tratar_erro_apex`: mensagens de regra (-20000..-20999) aparecem sem "ORA-20xxx:"; chave única e FK viram texto amigável. |
 | Fuso horário | `autoTimeZone: true`: a sessão usa o fuso do navegador (data/hora do fato gerador e "processada em" no horário local). |
-| Autorização do app | `usuario-cadastrado`: só entra quem tem linha ativa em `USUARIO`; a pessoa do portal (perfil `CLIENTE`) só passa nas páginas 1 (que a leva para a 130), 113, 130-132, 135, 136 e 151. `equipe-escritorio` (todo perfil menos `CLIENTE`) fecha o menu e as páginas do escritório; `cliente-portal` abre as do portal. |
+| Autorização do app | `usuario-cadastrado`: só entra quem tem linha ativa em `USUARIO`; a pessoa do portal (perfil `CLIENTE`) só passa nas páginas 1 (que a leva para a 130), 113, 130-132, 135, 136, 151 e 160 (Ajuda). `equipe-escritorio` (todo perfil menos `CLIENTE`) fecha o menu e as páginas do escritório; `cliente-portal` abre as do portal. |
 | Assinatura | Processo de aplicação `ACESSO_ASSINATURA` (antes de cada página): senha marcada para troca leva à página 113; escritório `SUSPENSO` só abre Minha assinatura (106) e Trocar senha. O admin da plataforma nunca é bloqueado. Aviso de teste/fatura/suspensão no topo pela Página global (`pkg_ecloud_assinatura.aviso_html`). |
 | Perfis | `administrador` (Administrador ou admin da plataforma), `contador-ou-administrador`, `admin-plataforma`. Assistente usa as páginas de simulação, DANFSe e consultas, sem editar clientes. |
 | HTTP | Nenhuma página chama a API diretamente: processos chamam `pkg_rtc_calc.calcular`, `pkg_rtc_danfse.registrar_upload/regerar`, `pkg_rtc_http.testar_conexao` e `pkg_rtc_dados_abertos.sincronizar_tudo`. A chave fica só na Web Credential `RTC_API_KEY`. |
@@ -92,6 +92,7 @@ editável e gráficos seguem o `example-1`.
 | 13 (cargo) | Usuário | Administrador | Campo **Cargo** (aparece no chat abaixo do nome). |
 | 21 (honorários) | Cliente | equipe | Faixa com os contratos ativos, cobranças em aberto, vencidas e último pagamento, com link para a 144. |
 | 21 (portal) | Cliente | Administrador/Contador | Celular e canais dos avisos do contato; região **Acesso ao portal**: pessoas, convite (`convidar`), reenviar, ativar e desativar. |
+| 160 | Ajuda | todos | Manual das funcionalidades (docs/14-ajuda.md), no item **Ajuda** do fim do menu: busca nos tópicos, índice que acompanha a rolagem, links para as páginas e **Imprimir**. A equipe vê o manual do escritório (região `ajuda-equipe`) e o portal vê o do cliente (`ajuda-portal`). |
 | 9999 | Entrar | público | Cartão de vidro com o logo, links **Esqueci a senha** e **Cadastre seu escritório** e, à esquerda, a vitrine: carrossel de anúncios e depoimentos aprovados (docs/06-vitrine-login.md). |
 
 ### Convenções de componentes

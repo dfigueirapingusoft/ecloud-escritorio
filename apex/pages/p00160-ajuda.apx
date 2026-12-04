@@ -1,0 +1,592 @@
+page 160 (
+    name: Ajuda
+    alias: AJUDA
+    title: Ajuda
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        warnOnUnsavedChanges: false
+    }
+    javaScript {
+        fileUrls: #APP_FILES#ajuda.js
+        executeWhenPageLoads: ecAjuda.iniciar();
+    }
+    css {
+        fileUrls: #APP_FILES#ajuda.css
+    }
+    comments {
+        comments: Documentação das funcionalidades (item Ajuda do menu). Equipe e portal veem regiões diferentes; ao criar ou mudar uma funcionalidade, atualize o texto aqui.
+    }
+
+    region ajuda-equipe (
+        name: Ajuda do Ecloud
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <div class="ec-ajuda" data-ajuda="equipe">
+                  <header class="ec-ajuda-topo">
+                    <div>
+                      <h1 class="ec-ajuda-titulo">Ajuda do Ecloud</h1>
+                      <p class="ec-ajuda-sub">Tudo o que o sistema já faz, módulo por módulo: onde fica no menu, para que serve e como usar.</p>
+                    </div>
+                    <div class="ec-ajuda-acoes">
+                      <input type="search" class="ec-ajuda-busca" placeholder="Buscar na ajuda (ex.: Pix, LCDPR, protocolo)" aria-label="Buscar na ajuda">
+                      <button type="button" class="ec-ajuda-imprimir" title="Imprimir ou salvar em PDF"><span class="fa fa-print" aria-hidden="true"></span> Imprimir</button>
+                    </div>
+                  </header>
+
+                  <div class="ec-ajuda-corpo">
+                    <nav class="ec-ajuda-indice" aria-label="Índice da ajuda">
+                      <p class="ec-ajuda-indice-titulo">Índice</p>
+                      <ol>
+                        <li><a href="#ajuda-inicio">Primeiros passos</a></li>
+                        <li><a href="#ajuda-painel">Painel</a></li>
+                        <li><a href="#ajuda-clientes">Clientes</a></li>
+                        <li><a href="#ajuda-protocolos">Protocolos</a></li>
+                        <li><a href="#ajuda-chat">Chat da equipe e com clientes</a></li>
+                        <li><a href="#ajuda-honorarios">Honorários</a></li>
+                        <li><a href="#ajuda-simulacoes">Simulações RTC (CBS, IBS e IS)</a></li>
+                        <li><a href="#ajuda-danfse">DANFSe</a></li>
+                        <li><a href="#ajuda-nfse">NFS-e Nacional</a></li>
+                        <li><a href="#ajuda-consultas">Consultas</a></li>
+                        <li><a href="#ajuda-rural">Produtor rural</a></li>
+                        <li><a href="#ajuda-assinatura">Minha assinatura</a></li>
+                        <li><a href="#ajuda-conta">Minha conta</a></li>
+                        <li><a href="#ajuda-ofertas">Ofertas e depoimentos</a></li>
+                        <li><a href="#ajuda-admin">Administração</a></li>
+                        <li><a href="#ajuda-plataforma">Administração da plataforma</a></li>
+                        <li><a href="#ajuda-perfis">Perfis e permissões</a></li>
+                        <li><a href="#ajuda-faq">Perguntas frequentes</a></li>
+                      </ol>
+                    </nav>
+
+                    <div class="ec-ajuda-conteudo">
+                      <p class="ec-ajuda-nada" hidden>Nenhum tópico encontrado para essa busca.</p>
+
+                      <section id="ajuda-inicio" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-flag-o" aria-hidden="true"></span> Primeiros passos</h2>
+                        <p>O Ecloud é o sistema do escritório de contabilidade: cadastro de clientes, atendimento por protocolo e chat,
+                        cobrança de honorários, simulação dos tributos da Reforma Tributária do Consumo (CBS, IBS e IS), DANFSe, emissão de
+                        NFS-e Nacional e o livro caixa do produtor rural.</p>
+                        <ul>
+                          <li><strong>Entrar:</strong> use o seu e-mail (usuário) e a senha na tela de login. Esqueceu a senha? Clique em
+                          <em>Esqueci a senha</em> e siga o link que chega por e-mail.</li>
+                          <li><strong>Menu:</strong> fica à esquerda. Os grupos (Produtor rural, Tributos RTC, Honorários, Consultas,
+                          Administração) abrem um submenu. O ícone de três linhas no topo recolhe o menu.</li>
+                          <li><strong>Menu do usuário:</strong> o seu nome, no canto superior direito, leva a Minha assinatura, Meu depoimento,
+                          Minhas notificações, Trocar senha e Sair.</li>
+                          <li><strong>Cada escritório vê só os seus dados.</strong> O isolamento é feito no banco de dados, então um escritório
+                          nunca enxerga clientes, notas ou mensagens de outro.</li>
+                          <li><strong>Avisos no topo da página</strong> mostram o fim do período de teste, fatura em aberto ou acesso suspenso.</li>
+                        </ul>
+                        <p class="ec-ajuda-dica"><strong>Escritório novo?</strong> A pessoa responsável cria a conta em <em>Cadastre seu
+                        escritório</em> (na tela de login), confirma o código de 6 dígitos enviado por e-mail ou WhatsApp e entra pelo login.
+                        Depois, o Administrador cadastra a equipe em Administração &gt; Usuários.</p>
+                      </section>
+
+                      <section id="ajuda-painel" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-dashboard" aria-hidden="true"></span> Painel</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Painel</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:1:&APP_SESSION.">Abrir</a></p>
+                        <p>Visão geral das simulações do escritório. Filtre por período, regime (Regular ou Simples) e cliente para ver:</p>
+                        <ul>
+                          <li>o resumo do período (quantidade de simulações, valores de CBS, IBS e IS);</li>
+                          <li>gráficos por mês, por regime e por cliente;</li>
+                          <li>os erros mais frequentes das calculadoras, com a orientação de como corrigir cada um.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-clientes" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-building-o" aria-hidden="true"></span> Clientes</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Clientes</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:20:&APP_SESSION.">Abrir</a></p>
+                        <p>Cadastro das empresas e pessoas atendidas pelo escritório. Todos da equipe consultam; Administrador e Contador
+                        incluem e alteram.</p>
+                        <h3>Cadastrar um cliente</h3>
+                        <ol>
+                          <li>Clique em <strong>Criar</strong> e escolha o tipo de pessoa. O formulário mostra só os campos do tipo escolhido:
+                            <ul>
+                              <li><strong>Pessoa jurídica:</strong> CNPJ (com conferência dos dígitos), razão social, nome fantasia e CRT;</li>
+                              <li><strong>Pessoa física:</strong> CPF, nome completo, CAEPF e a forma de apuração do LCDPR (produtor rural).</li>
+                            </ul>
+                          </li>
+                          <li>Informe a inscrição estadual, o regime (Regular, Simples Nacional ou Produtor rural não contribuinte) e o contato.</li>
+                          <li>No bloco de endereço, comece pelo <strong>CEP</strong>: endereço, bairro, UF e município são preenchidos sozinhos.
+                          Complete o número e o complemento.</li>
+                          <li>Salve.</li>
+                        </ol>
+                        <h3>No cadastro de um cliente que já existe</h3>
+                        <ul>
+                          <li><strong>Honorários:</strong> uma faixa mostra os contratos ativos, as cobranças em aberto e vencidas e o último pagamento.</li>
+                          <li><strong>Avisos:</strong> celular do contato e os canais (e-mail e WhatsApp) em que ele recebe os avisos dos protocolos.</li>
+                          <li><strong>Acesso ao portal</strong> (Administrador e Contador): convide as pessoas do cliente para o portal. O convite
+                          chega por e-mail com o link para criar a senha. Dá para reenviar o convite, desativar e reativar cada pessoa.
+                          Um cliente pode ter várias pessoas no portal.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-protocolos" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-inbox" aria-hidden="true"></span> Protocolos</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Protocolos</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:120:&APP_SESSION.">Abrir</a></p>
+                        <p>Atendimento formal entre o escritório e o cliente: pedidos, envio de documentos e respostas ficam registrados numa
+                        linha do tempo, com prazo e responsável.</p>
+                        <h3>Lista de protocolos</h3>
+                        <p>Use os filtros rápidos: <em>Em aberto</em>, <em>Comigo</em>, <em>Cliente respondeu</em>, <em>Vencidos</em>,
+                        <em>Fechados</em> e <em>Todos</em>. A lista mostra o prazo e os dias de atraso.</p>
+                        <h3>Abrir um protocolo</h3>
+                        <ol>
+                          <li>Clique em <strong>Abrir protocolo</strong>.</li>
+                          <li>Escolha o cliente, o assunto e a prioridade. O responsável é opcional: vazio, vale o responsável padrão do assunto.</li>
+                          <li>Escreva o título e a descrição e anexe até 10 arquivos.</li>
+                        </ol>
+                        <h3>Dentro do protocolo</h3>
+                        <ul>
+                          <li><strong>Responder</strong> ao cliente, com arquivos. Marque <em>aguardar o cliente</em> quando a próxima ação for dele.</li>
+                          <li><strong>Nota interna</strong>: fica só para a equipe; o cliente nunca vê.</li>
+                          <li>Trocar situação, responsável, assunto, prioridade e prazo; <strong>Encerrar</strong>, <strong>Reabrir</strong> ou
+                          <strong>Cancelar</strong> com motivo; remover um arquivo enviado por engano.</li>
+                          <li><strong>Avisos enviados</strong>: cada mensagem gera aviso ao cliente por e-mail e WhatsApp. Se um aviso falhar,
+                          use <strong>Mandar de novo</strong>.</li>
+                          <li>Os arquivos ficam guardados com segurança e baixam por um link temporário.</li>
+                        </ul>
+                        <h3>Situações</h3>
+                        <p><span class="ec-ajuda-tag">Aberto</span> <span class="ec-ajuda-tag">Em andamento</span>
+                        <span class="ec-ajuda-tag">Aguardando cliente</span> <span class="ec-ajuda-tag">Encerrado</span>
+                        <span class="ec-ajuda-tag">Cancelado</span></p>
+                        <ul>
+                          <li>Quando o cliente responde um protocolo <em>Aguardando cliente</em>, ele volta sozinho para <em>Em andamento</em>.</li>
+                          <li>Só o escritório encerra. O cliente pode reabrir em até 7 dias depois do encerramento.</li>
+                          <li>Protocolo encerrado não aceita mensagem nem arquivo: é preciso reabrir.</li>
+                          <li>O prazo é a data de abertura mais os dias do assunto, e o escritório pode alterá-lo.</li>
+                        </ul>
+                        <h3>Como o cliente acessa</h3>
+                        <ul>
+                          <li><strong>Portal com login:</strong> as pessoas convidadas no cadastro do cliente entram com e-mail e senha e veem
+                          todos os protocolos daquele cliente.</li>
+                          <li><strong>Link do aviso:</strong> cada aviso traz um link que abre só aquele protocolo, sem senha, válido por 7 dias.
+                          Serve para quem ainda não tem portal ou quer responder rápido pelo celular.</li>
+                        </ul>
+                        <p class="ec-ajuda-dica">Os assuntos (nome, prazo em dias, responsável padrão e se o cliente pode escolhê-lo) são
+                        cadastrados pelo Administrador em Administração &gt; Assuntos do protocolo.</p>
+                      </section>
+
+                      <section id="ajuda-chat" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-comments-o" aria-hidden="true"></span> Chat da equipe e com clientes</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Chat</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:150:&APP_SESSION.">Abrir</a></p>
+                        <p>Conversas rápidas entre a equipe e com os clientes que têm acesso ao portal. O número de mensagens não lidas aparece
+                        num selo no item <strong>Chat</strong> do menu e no título da aba do navegador, em qualquer página.</p>
+                        <h3>Lista de conversas</h3>
+                        <ul>
+                          <li>Busca por nome e filtros <strong>Todas</strong>, <strong>Não lidas</strong>, <strong>Grupos</strong> e <strong>Clientes</strong>.</li>
+                          <li>Cada conversa mostra as iniciais, se a pessoa está online e o cargo dela.</li>
+                          <li><strong>Nova</strong>: conversa direta com um colega, um grupo ou uma conversa com <strong>Cliente</strong>.</li>
+                        </ul>
+                        <h3>Na conversa</h3>
+                        <ul>
+                          <li>Envie texto, emoticons e anexos (até 5 arquivos por mensagem, 10 MiB cada).</li>
+                          <li>Edite ou apague as suas mensagens.</li>
+                          <li>Checks: <span class="ec-ajuda-check">✓</span> gravada, <span class="ec-ajuda-check">✓✓</span> entregue e
+                          <span class="ec-ajuda-check ec-ajuda-check--lida">✓✓</span> lida. No grupo, os checks ficam azuis quando todos leram.</li>
+                          <li>Menu da conversa: fixar, silenciar, ver participantes, renomear, adicionar pessoas, sair do grupo e excluir a conversa.</li>
+                        </ul>
+                        <h3>Conversa com cliente</h3>
+                        <ul>
+                          <li>Há uma conversa por cliente, e <strong>toda a equipe</strong> vê e responde (caixa comum). Quando um colega lê,
+                          a conversa deixa de aparecer como não lida para todos.</li>
+                          <li>O cliente precisa ter ao menos uma pessoa ativa no portal; sem isso ele aparece desabilitado em Nova &gt; Cliente.</li>
+                          <li>Do lado do cliente, a conversa fica no item <strong>Mensagens</strong> do portal. O link do aviso de protocolo não dá acesso ao chat.</li>
+                        </ul>
+                        <h3>Excluir conversa</h3>
+                        <p>Excluir apaga a conversa <strong>para todos</strong>, com mensagens e anexos, e não tem volta. Pode excluir: no grupo,
+                        quem administra o grupo; na conversa direta, qualquer uma das duas pessoas; na conversa com cliente, o perfil Administrador.</p>
+                      </section>
+
+                      <section id="ajuda-honorarios" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-money" aria-hidden="true"></span> Honorários</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Honorários</strong> &gt; Cobranças, Contratos e Contas de cobrança
+                        <a class="ec-ajuda-ir" href="f?p=&APP_ID.:144:&APP_SESSION.">Abrir</a></p>
+                        <p>O escritório cobra os honorários dos próprios clientes por Pix, boleto ou link de pagamento. Não confunda com a
+                        assinatura do Ecloud, que é o escritório pagando a plataforma.</p>
+                        <h3>Meios de cobrança</h3>
+                        <ul>
+                          <li><strong>Pix estático:</strong> usa a chave Pix do escritório. O Ecloud monta o QR Code e o copia e cola com o valor.
+                          A baixa é manual: confira o extrato e clique em <em>Dar baixa</em>.</li>
+                          <li><strong>Stone</strong> e <strong>Asaas</strong>: com a conta do próprio escritório no provedor. Pix, boleto ou link,
+                          com baixa automática quando o cliente paga.</li>
+                        </ul>
+                        <h3>1. Configurar (Administrador)</h3>
+                        <p class="ec-ajuda-onde">Honorários &gt; <strong>Contas de cobrança</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:140:&APP_SESSION.">Abrir</a></p>
+                        <ul>
+                          <li>Informe a chave Pix do escritório (tipo, chave, nome do recebedor e cidade). Chave vazia desliga o Pix estático.</li>
+                          <li><strong>Nova conta</strong>: escolha Stone ou Asaas, o ambiente (teste ou produção) e cole a chave da API. A chave
+                          fica guardada no cofre de credenciais do APEX, nunca numa tabela, e aparece mascarada na tela.</li>
+                          <li><strong>Testar conexão</strong> confere a chave. A tela mostra a URL do aviso de pagamento; na Stone, cadastre essa
+                          URL no painel da Pagar.me (no Asaas o Ecloud cadastra sozinho).</li>
+                          <li>Também dá para inativar a conta e apagar a chave.</li>
+                        </ul>
+                        <h3>2. Contratos</h3>
+                        <p class="ec-ajuda-onde">Honorários &gt; <strong>Contratos</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:142:&APP_SESSION.">Abrir</a></p>
+                        <p>Um contrato por cliente e serviço: descrição, valor, dia do vencimento, meio (Pix estático, Stone ou Asaas), conta
+                        (vazia = conta padrão do provedor), forma (Pix, boleto ou link), primeiro e último mês e com quantos dias de antecedência
+                        a cobrança é gerada.</p>
+                        <h3>3. Cobranças</h3>
+                        <p class="ec-ajuda-onde">Honorários &gt; <strong>Cobranças</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:144:&APP_SESSION.">Abrir</a></p>
+                        <ul>
+                          <li>As cobranças dos contratos ativos são geradas todos os dias, automaticamente, alguns dias antes do vencimento.</li>
+                          <li><strong>Gerar o mês</strong> faz a geração na hora, com ou sem emitir no provedor (Contador ou Administrador).</li>
+                          <li><strong>Nova cobrança avulsa</strong> para um serviço fora do contrato, com a opção <em>Emitir agora</em>.</li>
+                          <li>Na cobrança: QR Code e <strong>Copiar Pix</strong>, linha digitável, <strong>Abrir boleto ou link</strong>,
+                          <strong>Emitir</strong>, <strong>Atualizar situação</strong>, <strong>Cancelar</strong>, <strong>Dar baixa</strong>,
+                          <strong>Desfazer a baixa</strong> (com motivo) e a linha do tempo de tudo o que aconteceu.</li>
+                          <li>Se o provedor recusar a emissão, a cobrança fica com o erro anotado para você corrigir e emitir de novo.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-simulacoes" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-calculator" aria-hidden="true"></span> Simulações RTC (CBS, IBS e IS)</h2>
+                        <p class="ec-ajuda-onde">Menu: Tributos RTC &gt; <strong>Simulações</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:30:&APP_SESSION.">Abrir</a></p>
+                        <p>Calcula CBS, IBS e Imposto Seletivo pelas calculadoras oficiais da Reforma Tributária do Consumo (Receita Federal).
+                        A lista mostra as simulações já feitas; use <strong>Nova Regime Regular</strong> ou <strong>Nova Simples Nacional</strong>.</p>
+                        <h3>Regime Regular</h3>
+                        <ol>
+                          <li>Cabeçalho: cliente, data e hora do fato gerador, UF e município, tipo de documento e se é compra governamental.</li>
+                          <li>Itens na grade: NCM ou NBS, CST, cClassTrib, base de cálculo, quantidade, unidade, grupo do Imposto Seletivo e,
+                          quando preciso, as alíquotas nominais.</li>
+                          <li><strong>Salvar</strong> e depois <strong>Calcular</strong>.</li>
+                          <li>O resultado traz os totais e o cálculo por item. Item com problema mostra o erro em linguagem simples e a orientação
+                          de como corrigir.</li>
+                        </ol>
+                        <h3>Simples Nacional</h3>
+                        <ol>
+                          <li>Cabeçalho: data, tipo de documento, CRT, regime de IBS/CBS e se o tomador é ente governamental.</li>
+                          <li>Itens: atividade do Simples, cClassTrib, NCM ou NBS, base, Imposto Seletivo e percentuais de IBS e CBS.</li>
+                          <li><strong>Salvar</strong> e <strong>Calcular</strong>, como no Regime Regular.</li>
+                        </ol>
+                        <p class="ec-ajuda-dica">Use <strong>Duplicar</strong> para refazer uma simulação mudando só alguns dados, e
+                        <strong>Excluir</strong> para apagar a que não serve mais.</p>
+                      </section>
+
+                      <section id="ajuda-danfse" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-file-pdf-o" aria-hidden="true"></span> DANFSe</h2>
+                        <p class="ec-ajuda-onde">Menu: Tributos RTC &gt; <strong>DANFSe</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:40:&APP_SESSION.">Abrir</a></p>
+                        <p>Gera o PDF da NFS-e (DANFSe) a partir do XML da nota.</p>
+                        <ol>
+                          <li>Clique em <strong>Gerar DANFSe</strong> e envie o XML (até 5 MiB).</li>
+                          <li>Escolha o tipo de impressão (stc 0, 1 ou 2) e se quer o canhoto.</li>
+                          <li>O PDF fica guardado no histórico; baixe pelo link da lista. <strong>Gerar novamente</strong> refaz com outras opções.</li>
+                        </ol>
+                        <p class="ec-ajuda-alerta">Só é aceito XML da <strong>NFS-e do padrão nacional</strong>. XML de padrão municipal
+                        (ABRASF e outros) é recusado com uma mensagem explicando o motivo.</p>
+                      </section>
+
+                      <section id="ajuda-nfse" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-file-text-o" aria-hidden="true"></span> NFS-e Nacional</h2>
+                        <p class="ec-ajuda-onde">Menu: Tributos RTC &gt; <strong>NFS-e Nacional</strong> e <strong>Emitentes de NFS-e</strong>
+                        <a class="ec-ajuda-ir" href="f?p=&APP_ID.:45:&APP_SESSION.">Abrir</a></p>
+                        <p>Emissão de notas de serviço no padrão nacional, pela Focus NFe, para o próprio escritório ou para os clientes.</p>
+                        <h3>1. Emitentes (Administrador)</h3>
+                        <ul>
+                          <li>Crie o emitente a partir do escritório ou de um cliente e confira os dados do cadastro.</li>
+                          <li>Envie o certificado A1: <strong>Validar</strong> testa sem gravar; <strong>Cadastrar</strong> grava na Focus;
+                          <strong>Trocar certificado</strong> quando vencer. O certificado e a senha vão só para a Focus.</li>
+                          <li>Ajuste a numeração da DPS e os padrões das notas; use <strong>Sincronizar</strong> para trazer a situação da Focus.</li>
+                          <li>Comece em homologação (teste) e passe para produção quando estiver tudo certo.</li>
+                        </ul>
+                        <h3>2. Notas de serviço (Contador ou Administrador)</h3>
+                        <ol>
+                          <li>Crie a nota: emitente, tomador (do cadastro de clientes ou digitado), valor e dados do serviço.</li>
+                          <li>A tela lista as pendências antes de emitir. Resolva e clique em <strong>Salvar e emitir</strong>.</li>
+                          <li>A emissão é assíncrona: a situação muda sozinha quando a prefeitura responde. <strong>Consultar na Focus</strong>
+                          força a atualização.</li>
+                          <li>Depois de autorizada: <strong>Baixar/gerar DANFSe</strong>, <strong>Reenviar e-mail</strong>,
+                          <strong>Duplicar</strong> e <strong>Cancelar</strong> com justificativa.</li>
+                          <li>Nota rejeitada mostra os erros da Focus e volta a ser editável.</li>
+                        </ol>
+                      </section>
+
+                      <section id="ajuda-consultas" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-search" aria-hidden="true"></span> Consultas</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Consultas</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:50:&APP_SESSION.">Abrir</a></p>
+                        <p>Tabelas oficiais usadas nas simulações, atualizadas automaticamente a partir dos dados abertos da calculadora:</p>
+                        <ul>
+                          <li><strong>cClassTrib</strong>, com os documentos fiscais em que cada código vale;</li>
+                          <li><strong>CST</strong>, <strong>NCM</strong> e <strong>NBS</strong>;</li>
+                          <li><strong>Atividades do Simples</strong>.</li>
+                        </ul>
+                        <p>Cada tela mostra a data da última sincronização.</p>
+                      </section>
+
+                      <section id="ajuda-rural" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-leaf" aria-hidden="true"></span> Produtor rural</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Produtor rural</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:90:&APP_SESSION.">Abrir</a></p>
+                        <p>Livro caixa, conciliação bancária e arquivo do LCDPR do produtor rural pessoa física. O produtor escolhido numa
+                        página do módulo continua escolhido nas outras. Todos consultam; Administrador e Contador gravam.</p>
+                        <h3>Cadastros do produtor</h3>
+                        <ul>
+                          <li><strong>Imóveis:</strong> os imóveis rurais (registro 0040) e as contrapartes: condomínio, arrendamento, parceria (0045).</li>
+                          <li><strong>Contas:</strong> contas bancárias e o caixa em dinheiro (código 000), com o saldo no livro e no banco.</li>
+                          <li><strong>Centros de custo</strong> (safra, atividade, talhão), <strong>Categorias</strong> do livro caixa
+                          (o botão <em>Criar plano padrão</em> monta um plano pronto), <strong>Layouts CSV</strong> dos extratos e
+                          <strong>Regras de conciliação</strong>.</li>
+                        </ul>
+                        <h3>Dia a dia</h3>
+                        <ul>
+                          <li><strong>Livro caixa:</strong> filtre por produtor, período e conta; lance receitas e despesas em
+                          <em>Novo lançamento</em> e mova dinheiro entre contas em <em>Transferência</em> (fica fora do LCDPR).</li>
+                          <li><strong>Extratos:</strong> importe OFX ou CSV (até 10 MiB) e veja o resultado da importação.</li>
+                          <li><strong>Conciliação:</strong> escolha conta e período e use <em>Conciliar automaticamente</em>. O que sobrar,
+                          concilie à mão: com um lançamento (inclusive valor parcial), lançando e conciliando, ou ignorando com motivo.
+                          Dá para desfazer.</li>
+                          <li><strong>Painel do produtor:</strong> saldos, entradas e saídas por mês, resultado rural e pendências do LCDPR do ano.</li>
+                        </ul>
+                        <h3>LCDPR</h3>
+                        <p>Escolha o ano, a situação e o responsável, confira as pendências e clique em <strong>Gerar arquivo</strong>. O arquivo
+                        segue o leiaute 1.3 e fica no histórico para baixar.</p>
+                      </section>
+
+                      <section id="ajuda-assinatura" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-credit-card" aria-hidden="true"></span> Minha assinatura</h2>
+                        <p class="ec-ajuda-onde">Menu do usuário: <strong>Minha assinatura</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:106:&APP_SESSION.">Abrir</a></p>
+                        <p>Plano do escritório no Ecloud, situação, fatura em aberto e histórico.</p>
+                        <ul>
+                          <li><strong>Pagar agora</strong> abre o pagamento pela Stone. Depois de pagar, <strong>Já paguei, atualizar</strong>
+                          confirma na hora.</li>
+                          <li>O Administrador pode trocar de plano.</li>
+                          <li>Situações: <span class="ec-ajuda-tag">Teste</span> <span class="ec-ajuda-tag">Ativo</span>
+                          <span class="ec-ajuda-tag">Suspenso</span>. Com a fatura vencida além da tolerância, o escritório fica suspenso e só
+                          abre esta página e Trocar senha até o pagamento. Nenhum dado é apagado.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-conta" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-user" aria-hidden="true"></span> Minha conta</h2>
+                        <ul>
+                          <li><strong>Trocar senha</strong> (menu do usuário): senha atual e nova. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:113:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Minhas notificações</strong>: e-mail, celular e canais em que você recebe os avisos. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:135:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Esqueci a senha</strong>, na tela de login, manda um link para criar uma senha nova.</li>
+                          <li>Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-ofertas" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-gift" aria-hidden="true"></span> Ofertas e depoimentos</h2>
+                        <ul>
+                          <li><strong>Ofertas e parceiros</strong> (menu): ofertas e parceiros do Ecloud em cartões. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:105:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Meu depoimento</strong> (menu do usuário): escreva a sua avaliação do Ecloud com nota em estrelas. Depois
+                          de aprovado, ele aparece na tela de login. Você acompanha a situação e vê o motivo se for reprovado.
+                          <a class="ec-ajuda-ir" href="f?p=&APP_ID.:104:&APP_SESSION.">Abrir</a></li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-admin" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-cog" aria-hidden="true"></span> Administração</h2>
+                        <p>Itens do menu <strong>Administração</strong> para o perfil Administrador do escritório.</p>
+                        <ul>
+                          <li><strong>Usuários:</strong> cadastre a equipe com nome, e-mail, perfil e cargo (o cargo aparece no chat). O usuário
+                          novo recebe por e-mail o link para criar a senha; <em>Enviar link de senha</em> reenvia.
+                          <a class="ec-ajuda-ir" href="f?p=&APP_ID.:12:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Assuntos do protocolo:</strong> nome, descrição, prazo em dias, responsável padrão, ordem, se o cliente pode
+                          escolher e se está ativo. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:123:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Log de chamadas:</strong> todas as chamadas às calculadoras e aos serviços externos, com detalhe do pedido e da
+                          resposta, para investigar erros. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:61:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Contas de cobrança</strong> dos honorários (ver <a href="#ajuda-honorarios">Honorários</a>).</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-plataforma" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-sitemap" aria-hidden="true"></span> Administração da plataforma</h2>
+                        <p>Só para quem administra o Ecloud (perfil administrador da plataforma).</p>
+                        <ul>
+                          <li><strong>Escritórios:</strong> cadastro dos escritórios, troca do escritório ativo para dar suporte e quadro da
+                          assinatura (<em>Iniciar assinatura</em>, <em>Liberar acesso</em> até uma data, <em>Cancelar escritório</em>).
+                          <a class="ec-ajuda-ir" href="f?p=&APP_ID.:10:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Planos e cobrança:</strong> preço por mês, meses por fatura, se aparece no cadastro e a URL do aviso da Stone.
+                          <a class="ec-ajuda-ir" href="f?p=&APP_ID.:107:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Configuração das APIs:</strong> endereços e tempo limite das calculadoras, <em>Testar conexão</em> (versão de
+                          cada serviço), situação do cache e <em>Sincronizar agora</em>. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:60:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Anúncios do login:</strong> carrossel da tela de login e das Ofertas, com período, imagem, botão e
+                          exibições e cliques dos últimos 30 dias. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:100:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Depoimentos:</strong> aprovar e publicar, reprovar com motivo ou remover. <a class="ec-ajuda-ir" href="f?p=&APP_ID.:102:&APP_SESSION.">Abrir</a></li>
+                          <li>Em <strong>Emitentes de NFS-e</strong>, vê a URL do aviso para o painel da Focus e grava o token de cada emitente.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-perfis" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-key" aria-hidden="true"></span> Perfis e permissões</h2>
+                        <table class="ec-ajuda-tabela">
+                          <thead><tr><th>Perfil</th><th>O que pode</th></tr></thead>
+                          <tbody>
+                            <tr><td>Administrador</td><td>Tudo do escritório: usuários, clientes, assuntos do protocolo, contas de cobrança,
+                            emitentes de NFS-e, log de chamadas, troca de plano e excluir conversa com cliente.</td></tr>
+                            <tr><td>Contador</td><td>Edita clientes, contratos e cobranças de honorários, notas de serviço e o módulo rural;
+                            usa protocolos, chat, simulações, DANFSe e consultas.</td></tr>
+                            <tr><td>Assistente</td><td>Usa simulações, DANFSe, consultas, protocolos e chat; consulta clientes sem editar.</td></tr>
+                            <tr><td>Administrador da plataforma</td><td>Escritórios, planos, configuração das APIs, anúncios e depoimentos. Nunca
+                            é bloqueado pela assinatura.</td></tr>
+                            <tr><td>Cliente (portal)</td><td>Só o portal: Meus protocolos, Mensagens, Minhas notificações e Trocar senha.</td></tr>
+                          </tbody>
+                        </table>
+                      </section>
+
+                      <section id="ajuda-faq" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-question-circle" aria-hidden="true"></span> Perguntas frequentes</h2>
+                        <details><summary>O cliente diz que não recebeu o aviso do protocolo.</summary>
+                          <p>No protocolo, veja <em>Avisos enviados</em>: se falhou, use <em>Mandar de novo</em>. Confira no cadastro do cliente
+                          o e-mail, o celular e os canais marcados.</p></details>
+                        <details><summary>Não consigo iniciar conversa com um cliente no chat.</summary>
+                          <p>O cliente precisa estar ativo e ter ao menos uma pessoa ativa no portal. Convide em Clientes &gt; Acesso ao portal.</p></details>
+                        <details><summary>A simulação mostrou erro em um item.</summary>
+                          <p>O erro aparece no próprio item, com a orientação de correção. Corrija e clique em Calcular de novo. Os erros mais frequentes do escritório aparecem no Painel.</p></details>
+                        <details><summary>O DANFSe recusou o meu XML.</summary>
+                          <p>Só NFS-e do padrão nacional é aceita, até 5 MiB. XML de prefeitura no padrão municipal (ABRASF) não é suportado.</p></details>
+                        <details><summary>Paguei um honorário por Pix estático e a cobrança continua em aberto.</summary>
+                          <p>No Pix estático a baixa é manual: confira o crédito no extrato (o identificador começa com HON) e clique em <em>Dar baixa</em>.
+                          Na Stone e no Asaas a baixa é automática; se demorar, use <em>Atualizar situação</em>.</p></details>
+                        <details><summary>O escritório foi suspenso.</summary>
+                          <p>Abra Minha assinatura, clique em <em>Pagar agora</em> e depois em <em>Já paguei, atualizar</em>. O acesso volta assim que o pagamento é confirmado.</p></details>
+                      </section>
+                    </div>
+                  </div>
+                </div>
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        security {
+            authorizationScheme: @equipe-escritorio
+        }
+        comments {
+            comments: Manual da equipe do escritório, por módulo, com links para as páginas (f?p com APP_ID e APP_SESSION). Estilo em ajuda.css; busca e índice em ajuda.js.
+        }
+    )
+
+    region ajuda-portal (
+        name: Ajuda do portal
+        type: staticContent
+        source {
+            htmlCode:
+                ```html
+                <div class="ec-ajuda" data-ajuda="portal">
+                  <header class="ec-ajuda-topo">
+                    <div>
+                      <h1 class="ec-ajuda-titulo">Ajuda do portal</h1>
+                      <p class="ec-ajuda-sub">Como acompanhar os seus pedidos e falar com o seu escritório de contabilidade.</p>
+                    </div>
+                    <div class="ec-ajuda-acoes">
+                      <input type="search" class="ec-ajuda-busca" placeholder="Buscar na ajuda" aria-label="Buscar na ajuda">
+                      <button type="button" class="ec-ajuda-imprimir" title="Imprimir ou salvar em PDF"><span class="fa fa-print" aria-hidden="true"></span> Imprimir</button>
+                    </div>
+                  </header>
+
+                  <div class="ec-ajuda-corpo">
+                    <nav class="ec-ajuda-indice" aria-label="Índice da ajuda">
+                      <p class="ec-ajuda-indice-titulo">Índice</p>
+                      <ol>
+                        <li><a href="#ajuda-p-inicio">Primeiros passos</a></li>
+                        <li><a href="#ajuda-p-protocolos">Meus protocolos</a></li>
+                        <li><a href="#ajuda-p-mensagens">Mensagens</a></li>
+                        <li><a href="#ajuda-p-link">Link recebido no aviso</a></li>
+                        <li><a href="#ajuda-p-conta">Minha conta</a></li>
+                        <li><a href="#ajuda-p-faq">Perguntas frequentes</a></li>
+                      </ol>
+                    </nav>
+
+                    <div class="ec-ajuda-conteudo">
+                      <p class="ec-ajuda-nada" hidden>Nenhum tópico encontrado para essa busca.</p>
+
+                      <section id="ajuda-p-inicio" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-flag-o" aria-hidden="true"></span> Primeiros passos</h2>
+                        <ul>
+                          <li>O escritório envia um convite por e-mail. Clique no link do convite para criar a sua senha.</li>
+                          <li>Depois, entre sempre com o seu e-mail e a senha. Esqueceu? Use <em>Esqueci a senha</em> na tela de login.</li>
+                          <li>Você vê somente os dados da sua empresa: os protocolos e a conversa com o escritório.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-p-protocolos" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-inbox" aria-hidden="true"></span> Meus protocolos</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Meus protocolos</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:130:&APP_SESSION.">Abrir</a></p>
+                        <p>Pedidos, documentos e respostas trocados com o escritório, cada um com a sua linha do tempo. Os que estão
+                        <strong>aguardando você</strong> aparecem em destaque.</p>
+                        <h3>Abrir um pedido</h3>
+                        <ol>
+                          <li>Clique em <strong>Abrir protocolo</strong>.</li>
+                          <li>Escolha o assunto, escreva o título e a descrição e anexe os arquivos.</li>
+                          <li>Envie. O escritório recebe na hora e você é avisado a cada resposta.</li>
+                        </ol>
+                        <h3>Acompanhar</h3>
+                        <ul>
+                          <li>Abra o protocolo para ver a linha do tempo, <strong>responder</strong> e mandar mais arquivos.</li>
+                          <li>Quando o escritório encerra, você pode <strong>reabrir</strong> em até 7 dias e <strong>avaliar</strong> o atendimento.</li>
+                          <li>Você pode <strong>cancelar</strong> um pedido seu enquanto o escritório ainda não respondeu.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-p-mensagens" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-comments-o" aria-hidden="true"></span> Mensagens</h2>
+                        <p class="ec-ajuda-onde">Menu: <strong>Mensagens</strong> <a class="ec-ajuda-ir" href="f?p=&APP_ID.:136:&APP_SESSION.">Abrir</a></p>
+                        <p>Conversa rápida com a equipe do escritório, como num aplicativo de mensagens. Qualquer pessoa da equipe pode responder.</p>
+                        <ul>
+                          <li>Envie texto, emoticons e até 5 arquivos por mensagem (10 MiB cada).</li>
+                          <li>Checks: <span class="ec-ajuda-check">✓</span> enviada, <span class="ec-ajuda-check">✓✓</span> entregue e
+                          <span class="ec-ajuda-check ec-ajuda-check--lida">✓✓</span> lida pelo escritório.</li>
+                          <li>Mensagens novas aparecem num selo no item <strong>Mensagens</strong> do menu.</li>
+                        </ul>
+                        <p class="ec-ajuda-dica">Para pedidos com prazo ou documentos oficiais, prefira abrir um protocolo: ele fica registrado
+                        com responsável e prazo.</p>
+                      </section>
+
+                      <section id="ajuda-p-link" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-link" aria-hidden="true"></span> Link recebido no aviso</h2>
+                        <p>Os avisos por e-mail ou WhatsApp trazem um link que abre <strong>só aquele protocolo</strong>, sem senha. Pelo link
+                        você vê a linha do tempo, responde, envia e baixa arquivos, reabre e avalia. O link vale por 7 dias. Para ver todos os
+                        protocolos e as mensagens, entre no portal com o seu e-mail e a senha.</p>
+                      </section>
+
+                      <section id="ajuda-p-conta" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-user" aria-hidden="true"></span> Minha conta</h2>
+                        <ul>
+                          <li><strong>Minhas notificações</strong> (menu do usuário): e-mail, celular e se quer receber avisos por WhatsApp.
+                          <a class="ec-ajuda-ir" href="f?p=&APP_ID.:135:&APP_SESSION.">Abrir</a></li>
+                          <li><strong>Trocar senha</strong> (menu do usuário). <a class="ec-ajuda-ir" href="f?p=&APP_ID.:113:&APP_SESSION.">Abrir</a></li>
+                          <li>Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.</li>
+                        </ul>
+                      </section>
+
+                      <section id="ajuda-p-faq" class="ec-ajuda-secao">
+                        <h2><span class="fa fa-question-circle" aria-hidden="true"></span> Perguntas frequentes</h2>
+                        <details><summary>Não recebo os avisos.</summary>
+                          <p>Confira em Minhas notificações o e-mail, o celular e os canais marcados. Veja também a caixa de spam.</p></details>
+                        <details><summary>O link do aviso não abre mais.</summary>
+                          <p>O link vale por 7 dias e deixa de valer quando o protocolo é cancelado. Entre no portal com o seu e-mail e a senha.</p></details>
+                        <details><summary>Não consigo responder um protocolo encerrado.</summary>
+                          <p>Clique em Reabrir (até 7 dias depois do encerramento). Depois disso, abra um protocolo novo.</p></details>
+                      </section>
+                    </div>
+                  </div>
+                </div>
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+        security {
+            authorizationScheme: @cliente-portal
+        }
+        comments {
+            comments: Manual da pessoa do portal do cliente (perfil CLIENTE): protocolos, mensagens, link do aviso e conta.
+        }
+    )
+)
