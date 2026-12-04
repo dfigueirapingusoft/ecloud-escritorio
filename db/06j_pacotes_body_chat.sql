@@ -127,7 +127,7 @@ as
         end if;
     end validar_usuario;
 
-    -- Lista sem repetição, sem nulos e sem quem está conectado.
+    -- Lista sem repetição, sem nulos e sem p_eu (nulo: não tira ninguém).
     function lista_limpa(p_usuarios in apex_t_number, p_eu in number) return apex_t_number is
         l apex_t_number;
     begin
@@ -138,7 +138,7 @@ as
           bulk collect into l
           from table(p_usuarios)
          where column_value is not null
-           and column_value <> p_eu;
+           and (p_eu is null or column_value <> p_eu);
         return l;
     end lista_limpa;
 
@@ -226,7 +226,7 @@ as
             'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn'));
     end normalizar;
 
-    function online(p_usuario_id in number) return varchar2 is
+    function esta_online(p_usuario_id in number) return varchar2 is
         l_qtd number;
     begin
         select count(*) into l_qtd
@@ -234,7 +234,7 @@ as
          where usuario_id = p_usuario_id
            and ultimo_sinal_em > systimestamp - numtodsinterval(c_online_segundos, 'SECOND');
         return case when l_qtd > 0 then 'S' else 'N' end;
-    end online;
+    end esta_online;
 
     ----------------------------------------------------------------------------
     -- Conversas
@@ -588,7 +588,7 @@ as
             end if;
         end if;
 
-        l_anexos := lista_limpa(p_anexos, -1);
+        l_anexos := lista_limpa(p_anexos, null);
         l_qtd    := l_anexos.count;   -- método de coleção não entra em SQL (ORA-00984)
         if l_anexos.count > c_max_anexos_msg then
             raise_application_error(c_err_limite, 'Mande no máximo ' || c_max_anexos_msg || ' arquivos por mensagem.');
@@ -792,7 +792,7 @@ as
                        'titulo'     value nome_exibido,
                        'iniciais'   value pkg_ecloud_chat.iniciais(nome_exibido),
                        'cargo'      value cargo,
-                       'online'     value case when outro_id is not null then pkg_ecloud_chat.online(outro_id) end,
+                       'online'     value case when outro_id is not null then pkg_ecloud_chat.esta_online(outro_id) end,
                        'usuarioId'  value outro_id,
                        'papel'      value papel,
                        'fixada'     value fixada,
@@ -900,7 +900,7 @@ as
                        'iniciais'  value pkg_ecloud_chat.iniciais(u.nome),
                        'cargo'     value u.cargo,
                        'perfil'    value u.perfil,
-                       'online'    value pkg_ecloud_chat.online(u.usuario_id)
+                       'online'    value pkg_ecloud_chat.esta_online(u.usuario_id)
                        absent on null returning clob)
                    order by u.nome
                    returning clob)
@@ -968,7 +968,7 @@ as
                            'iniciais'  value pkg_ecloud_chat.iniciais(u.nome),
                            'cargo'     value nvl(u.cargo, initcap(u.perfil)),
                            'papel'     value p.papel,
-                           'online'    value pkg_ecloud_chat.online(u.usuario_id)
+                           'online'    value pkg_ecloud_chat.esta_online(u.usuario_id)
                            absent on null returning clob)
                        order by u.nome
                        returning clob)
