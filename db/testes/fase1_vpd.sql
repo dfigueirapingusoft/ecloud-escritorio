@@ -95,6 +95,13 @@ declare
     l_canx    number;
     l_cseq    number;
     l_cmemb   varchar2(4000);
+    -- conversa com cliente (tipo CLIENTE)
+    l_cu_por2 number;   -- TESTE_CHAT_POR2 (portal do outro cliente de A)
+    l_cnv_c   number;   -- conversa do cliente A com o escritório A
+    l_cmsg_c  number;   -- mensagem do cliente
+    l_cmsg_e  number;   -- resposta da equipe
+    l_lnk2    number;
+    c_token2  constant varchar2(64) := rpad('cd', 64, 'e1');
     l_tabelas_chat t_nomes := t_nomes(
         'CHAT_CONVERSA','CHAT_PARTICIPANTE','CHAT_MENSAGEM','CHAT_ANEXO','CHAT_PRESENCA');
     -- token fictício do link mágico (64 hex); a tabela só guarda o SHA-256
@@ -1324,6 +1331,117 @@ begin
     for i in 1 .. l_tabelas_chat.count loop
         confere('chat: sem contexto, 0 linhas em ' || l_tabelas_chat(i), contar(l_tabelas_chat(i)) = 0);
     end loop;
+
+    ----------------------------------------------------------------------------
+    -- Chat com cliente (tipo CLIENTE, 04/12/2026): uma conversa por cliente;
+    -- o portal vê só a do próprio cliente, a equipe inteira vê todas (caixa
+    -- comum), o link mágico e o outro cliente não veem nada.
+    ----------------------------------------------------------------------------
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    insert into usuario (escritorio_id, username, nome, email, perfil, cliente_id)
+    values (l_esc_a, 'TESTE_CHAT_POR2', 'Pessoa do Outro Cliente', 'chat.por2@teste.local', 'CLIENTE', l_cli_a2)
+    returning usuario_id into l_cu_por2;
+
+    -- portal do cliente A abre a conversa com o escritório
+    pkg_ecloud_ctx.definir_contexto('teste_portal_a');
+    confere('chat cliente: portal não cria conversa interna (ORA-20220)',
+        espera_erro(q'[insert into chat_conversa (tipo, titulo) values ('GRUPO', 'Pelo portal')]', -20220));
+    confere('chat cliente: portal não abre conversa de outro cliente (ORA-20220)',
+        espera_erro(q'[insert into chat_conversa (tipo, cliente_id) values ('CLIENTE', ]' || l_cli_a2 || ')', -20220));
+    insert into chat_conversa (tipo, cliente_id) values ('CLIENTE', l_cli_a)
+    returning conversa_id into l_cnv_c;
+    insert into chat_participante (conversa_id, usuario_id) values (l_cnv_c, l_cu_por);
+    insert into chat_mensagem (conversa_id, texto) values (l_cnv_c, 'Bom dia! Enviei a nota de novembro.')
+    returning mensagem_id into l_cmsg_c;
+    select count(*) into l_qtd from chat_mensagem
+     where mensagem_id = l_cmsg_c and autor_usuario_id = l_cu_por and autor_nome = 'Pessoa do Cliente A';
+    confere('chat cliente: mensagem do portal com autor e AUTOR_NOME', l_qtd = 1);
+    confere('chat cliente: segunda conversa do mesmo cliente é rejeitada (ORA-00001)',
+        espera_erro(q'[insert into chat_conversa (tipo, cliente_id) values ('CLIENTE', ]' || l_cli_a || ')', -1));
+    select count(*) into l_qtd from chat_conversa;
+    confere('chat cliente: portal vê só a conversa do próprio cliente (1)', l_qtd = 1);
+    select count(*) into l_qtd from chat_mensagem where conversa_id in (l_cnv_d, l_cnv_g);
+    confere('chat cliente: portal não lê conversas internas', l_qtd = 0);
+    select count(*) into l_qtd from chat_anexo;
+    confere('chat cliente: portal não vê anexos internos', l_qtd = 0);
+    confere('chat cliente: portal não entra em conversa interna (ORA-20220)',
+        espera_erro('insert into chat_participante (conversa_id, usuario_id) values ('
+                    || l_cnv_d || ', ' || l_cu_por || ')', -20220));
+    confere('chat cliente: portal não escreve em conversa interna (ORA-20220)',
+        espera_erro(q'[insert into chat_mensagem (conversa_id, texto) values (]' || l_cnv_d || q'[, 'intruso')]', -20220));
+    insert into chat_presenca (usuario_id) values (l_cu_por);
+    select count(*) into l_qtd from chat_presenca;
+    confere('chat cliente: portal grava e vê só a própria presença (1)', l_qtd = 1);
+
+    -- equipe: A2 vê a conversa do cliente sem participar e responde
+    pkg_ecloud_ctx.definir_contexto('TESTE_CHAT_A2');
+    select count(*) into l_qtd from chat_conversa where conversa_id = l_cnv_c;
+    confere('chat cliente: equipe vê a conversa do cliente sem participar (caixa comum)', l_qtd = 1);
+    select count(*) into l_qtd from chat_mensagem where conversa_id = l_cnv_c;
+    confere('chat cliente: equipe lê a mensagem do cliente', l_qtd = 1);
+    select count(*) into l_qtd from chat_conversa where conversa_id = l_cnv_g;
+    confere('chat cliente: equipe continua sem ver grupo alheio', l_qtd = 0);
+    insert into chat_participante (conversa_id, usuario_id, papel) values (l_cnv_c, l_cu_a2, 'ADMIN');
+    select count(*) into l_qtd from chat_participante where conversa_id = l_cnv_c and usuario_id = l_cu_a2 and papel = 'MEMBRO';
+    confere('chat cliente: participante da conversa do cliente é sempre MEMBRO', l_qtd = 1);
+    insert into chat_mensagem (conversa_id, texto) values (l_cnv_c, 'Recebida, obrigada!')
+    returning mensagem_id into l_cmsg_e;
+    select count(*) into l_qtd from chat_mensagem where mensagem_id = l_cmsg_e and autor_nome = 'Giovana Simas';
+    confere('chat cliente: resposta da equipe com AUTOR_NOME', l_qtd = 1);
+    confere('chat cliente: pessoa de outro cliente não entra (ORA-20223)',
+        espera_erro('insert into chat_participante (conversa_id, usuario_id) values ('
+                    || l_cnv_c || ', ' || l_cu_por2 || ')', -20223));
+    confere('chat cliente: cliente da conversa não muda (ORA-20221)',
+        espera_erro('update chat_conversa set cliente_id = ' || l_cli_a2 || ' where conversa_id = ' || l_cnv_c, -20221));
+    confere('chat cliente: conversa CLIENTE sem cliente é rejeitada (ORA-02290)',
+        espera_erro(q'[insert into chat_conversa (tipo) values ('CLIENTE')]', -2290));
+    confere('chat cliente: conversa CLIENTE com título é rejeitada (ORA-02290)',
+        espera_erro(q'[insert into chat_conversa (tipo, titulo, cliente_id) values ('CLIENTE', 'x', ]' || l_cli_a2 || ')', -2290));
+    confere('chat cliente: AUTOR_NOME não muda (ORA-20221)',
+        espera_erro(q'[update chat_mensagem set autor_nome = 'Outro' where mensagem_id = ]' || l_cmsg_e, -20221));
+
+    -- portal A de novo: lê a resposta (nome vem da mensagem) e não mexe nela
+    pkg_ecloud_ctx.definir_contexto('teste_portal_a');
+    select count(*) into l_qtd from chat_mensagem where conversa_id = l_cnv_c and autor_nome = 'Giovana Simas';
+    confere('chat cliente: portal vê o nome de quem respondeu', l_qtd = 1);
+    select count(*) into l_qtd from usuario where usuario_id = l_cu_a2;
+    confere('chat cliente: portal continua sem ler USUARIO da equipe', l_qtd = 0);
+    confere('chat cliente: portal não edita mensagem da equipe (ORA-20220)',
+        espera_erro(q'[update chat_mensagem set texto = 'alterado' where mensagem_id = ]' || l_cmsg_e, -20220));
+    select count(*) into l_qtd from chat_presenca where usuario_id = l_cu_a;
+    confere('chat cliente: portal não vê a presença da equipe', l_qtd = 0);
+    update chat_participante set ultima_lida_seq = 2 where conversa_id = l_cnv_c and usuario_id = l_cu_por;
+    confere('chat cliente: portal marca a própria leitura', sql%rowcount = 1);
+
+    -- pessoa do portal de outro cliente do mesmo escritório: nada
+    pkg_ecloud_ctx.definir_contexto('TESTE_CHAT_POR2');
+    for i in 1 .. l_tabelas_chat.count loop
+        confere('chat cliente: outro cliente vê 0 linhas em ' || l_tabelas_chat(i), contar(l_tabelas_chat(i)) = 0);
+    end loop;
+
+    -- escritório B: nada da conversa do cliente de A
+    pkg_ecloud_ctx.definir_contexto('TESTE_ADMIN_B');
+    select count(*) into l_qtd from chat_conversa where conversa_id = l_cnv_c;
+    confere('chat cliente: B não vê a conversa do cliente de A', l_qtd = 0);
+
+    -- link mágico do cliente A: nada do chat (não identifica a pessoa)
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    insert into protocolo_link (escritorio_id, protocolo_id, usuario_id, canal, destino, token_hash, expira_em)
+    values (l_esc_a, l_pro_1, l_por_a, 'EMAIL', 'portal@teste.local',
+            rawtohex(standard_hash(lower(c_token2), 'SHA256')), systimestamp + interval '7' day)
+    returning link_id into l_lnk2;
+    pkg_ecloud_ctx.limpar_contexto;
+    confere('chat cliente: link mágico abre o protocolo', pkg_ecloud_ctx.usar_link(c_token2, '198.51.100.7') = l_pro_1);
+    for i in 1 .. l_tabelas_chat.count loop
+        confere('chat cliente: link mágico vê 0 linhas em ' || l_tabelas_chat(i), contar(l_tabelas_chat(i)) = 0);
+    end loop;
+    confere('chat cliente: link mágico não escreve na conversa (ORA-20220)',
+        espera_erro(q'[insert into chat_mensagem (conversa_id, texto) values (]' || l_cnv_c || q'[, 'pelo link')]', -20220));
+
+    -- sistema do escritório (jobs): vê a conversa do cliente
+    pkg_ecloud_ctx.definir_contexto_sistema(l_esc_a);
+    select count(*) into l_qtd from chat_conversa where conversa_id = l_cnv_c and tipo = 'CLIENTE' and cliente_id = l_cli_a;
+    confere('chat cliente: sistema do escritório vê a conversa do cliente', l_qtd = 1);
 
     ----------------------------------------------------------------------------
     -- Limpeza

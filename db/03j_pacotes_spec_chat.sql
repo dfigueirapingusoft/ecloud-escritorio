@@ -1,6 +1,8 @@
 --------------------------------------------------------------------------------
 -- 03j_pacotes_spec_chat.sql
--- Spec do chat interno da equipe. Chamado por 03_pacotes_spec.sql (depois do
+-- Spec do chat do escritório: conversas internas da equipe e, desde
+-- 04/12/2026, a conversa de cada cliente com o escritório (tipo CLIENTE,
+-- docs/13-chat-interno.md seção 12). Chamado por 03_pacotes_spec.sql (depois do
 -- 03i). Body em 06j_pacotes_body_chat.sql (fase 2). Tabelas em
 -- 01j_tabelas_chat.sql; regras, JSON e tempo real em docs/13-chat-interno.md.
 --
@@ -14,22 +16,39 @@
 -- para de chamar com a aba oculta.
 --
 -- Contexto: todas as rotinas usam o usuário do contexto (PKG_ECLOUD_CTX) e
--- passam pelo VPD (PKG_RTC_VPD.FN_CHAT). Portal do cliente e link mágico
--- recebem -20220. Só a saída de grupo e o expurgo trocam por um instante para
--- o contexto de sistema do escritório (pkg_ecloud_ctx.guardar/restaurar).
+-- passam pelo VPD (PKG_RTC_VPD.FN_CHAT). Só a saída de grupo e o expurgo
+-- trocam por um instante para o contexto de sistema do escritório
+-- (pkg_ecloud_ctx.guardar/restaurar).
+--
+-- Quem chama o quê:
+--   * Equipe: tudo. Nas conversas CLIENTE do escritório entra como
+--     participante na primeira vez que abre, envia ou lê (caixa comum).
+--   * Portal (perfil CLIENTE): MINHA_CONVERSA, ENVIAR, EDITAR, APAGAR,
+--     RECEBER_ANEXO, DESCARTAR_ANEXO, MARCAR_*, REGISTRAR_PRESENCA,
+--     NAO_LIDAS, SINCRONIZAR, MENSAGENS_JSON e BAIXAR_ANEXO, sempre só na
+--     conversa do próprio cliente. O resto (grupos, direta, listas da
+--     equipe) devolve -20220.
+--   * Link mágico: -20220 em tudo.
+--
+-- Checks na conversa CLIENTE (são dois lados, não pessoas): mensagem da
+-- equipe fica "entregue"/"lida" quando alguém do cliente recebeu/leu; a do
+-- cliente, quando alguém da equipe recebeu/leu. Nas internas continua
+-- valendo "todos os outros participantes".
 --
 -- Idempotente (CREATE OR REPLACE).
 --
 -- Convenção de erros (RAISE_APPLICATION_ERROR), mensagens em português
 -- prontas para a página:
 --   -20220 sem permissão (não participa, não é o autor, não é admin do grupo,
---          portal do cliente, sem usuário no contexto)
+--          portal fora da conversa do próprio cliente, link mágico, sem
+--          usuário no contexto)
 --   -20221 alteração não permitida (campo fixo, mensagem apagada, prazo de
 --          edição vencido, conversa direta não muda participantes)
 --   -20222 limite (texto, anexos por mensagem, tamanho do arquivo, pessoas
 --          no grupo)
---   -20223 participante inválido (portal, inativo, outro escritório, a
---          própria pessoa numa conversa direta)
+--   -20223 participante inválido (portal numa conversa interna, inativo,
+--          outro escritório, a própria pessoa numa conversa direta, cliente
+--          sem pessoa ativa no portal)
 --   -20224 anexo recusado (tipo não permitido, vazio, de outra conversa, já
 --          usado)
 --   -20225 mensagem vazia (sem texto e sem anexo) ou grupo sem título
@@ -64,6 +83,7 @@ as
     c_filtro_todas       constant varchar2(10) := 'TODAS';
     c_filtro_nao_lidas   constant varchar2(10) := 'NAO_LIDAS';
     c_filtro_grupos      constant varchar2(10) := 'GRUPOS';
+    c_filtro_clientes    constant varchar2(10) := 'CLIENTES';
 
     c_err_permissao      constant number := -20220;
     c_err_alteracao      constant number := -20221;
@@ -100,6 +120,18 @@ as
     -- membro mais antigo. Conversa direta não tem saída (-20221). Não faz
     -- commit.
     procedure sair_grupo(p_conversa_id in number);
+
+    -- Equipe: abre (ou devolve a que já existe) a conversa do cliente
+    -- p_cliente_id com o escritório e põe quem está conectado como
+    -- participante. O cliente precisa ter ao menos uma pessoa ativa no portal
+    -- (-20223); as pessoas do portal entram como participantes. -20220 para o
+    -- portal e o link. Não faz commit.
+    function abrir_cliente(p_cliente_id in number) return number;
+
+    -- Portal (perfil CLIENTE): devolve a conversa do próprio cliente, criando
+    -- se ainda não existe, e põe a pessoa como participante. -20220 para a
+    -- equipe e o link mágico. Não faz commit.
+    function minha_conversa return number;
 
     -- Preferências de quem está conectado na conversa ('S'/'N'; nulo mantém).
     procedure definir_preferencias(
@@ -185,9 +217,11 @@ as
         p_visivel     in varchar2 default 'S',
         p_lista       in varchar2 default 'S') return clob;
 
-    -- Lista de conversas de quem está conectado, ordenada por fixada e
-    -- última mensagem. p_filtro: C_FILTRO_TODAS, C_FILTRO_NAO_LIDAS ou
-    -- C_FILTRO_GRUPOS; p_busca procura no título, no nome da outra pessoa e
+    -- Lista de conversas de quem está conectado (equipe), ordenada por
+    -- fixada e última mensagem. Inclui as conversas CLIENTE do escritório
+    -- (título = razão social do cliente, tipo CLIENTE, clienteId).
+    -- p_filtro: C_FILTRO_TODAS, C_FILTRO_NAO_LIDAS, C_FILTRO_GRUPOS ou
+    -- C_FILTRO_CLIENTES; p_busca procura no título, no nome da outra pessoa e
     -- no texto das mensagens (sem diferenciar acento e maiúscula).
     function conversas_json(
         p_filtro in varchar2 default c_filtro_todas,
@@ -204,7 +238,14 @@ as
     -- CLIENTE e sem quem está conectado), com cargo, iniciais e online.
     function usuarios_json(p_busca in varchar2 default null) return clob;
 
+    -- Clientes do escritório com ao menos uma pessoa ativa no portal, para
+    -- "nova conversa > cliente" (equipe): [{clienteId, nome, cnpj,
+    -- conversaId (se já existe), pessoas, online}]. Busca na razão social e
+    -- no CNPJ.
+    function clientes_json(p_busca in varchar2 default null) return clob;
+
     -- Iniciais para o avatar ("Giovana Simas" -> "GS", "Ana" -> "AN").
+    -- Na conversa CLIENTE do portal o título é o nome do escritório.
     function iniciais(p_nome in varchar2) return varchar2 deterministic;
 
     -- Data e hora em ISO 8601 com fuso ("2026-12-03T13:50:00-03:00"), no fuso

@@ -1,17 +1,23 @@
 --------------------------------------------------------------------------------
 -- 01j_tabelas_chat.sql
--- Chat interno entre a equipe do escritório: conversas diretas e grupos,
--- confirmação de entrega e leitura, anexos em BLOB e presença (online).
+-- Chat do escritório: conversas internas da equipe (diretas e grupos) e,
+-- desde 04/12/2026, a conversa de cada cliente com o escritório (tipo
+-- CLIENTE); confirmação de entrega e leitura, anexos em BLOB e presença.
 -- Chamado por 01_tabelas.sql (depois do 01i). Proposta e regras em
--- docs/13-chat-interno.md.
+-- docs/13-chat-interno.md (conversa com cliente: seção 12).
 --
--- Quem usa: só a equipe (perfis ADMINISTRADOR, CONTADOR e ASSISTENTE). O
--- portal do cliente (perfil CLIENTE) e o link mágico não enxergam nada
--- (VPD devolve 1=0) e não podem ser participantes (trigger).
+-- Quem usa:
+--   * DIRETA e GRUPO: só a equipe (ADMINISTRADOR, CONTADOR, ASSISTENTE) e só
+--     quem participa (MEMBROS). O portal não enxerga nem entra (trigger).
+--   * CLIENTE: uma conversa por cliente. Entram as pessoas do portal desse
+--     cliente (perfil CLIENTE com o mesmo CLIENTE_ID) e a equipe; toda a
+--     equipe do escritório vê e responde (caixa comum, decisão do Daniel em
+--     04/12/2026). O link mágico não entra (não identifica a pessoa).
 --
 -- Conteúdo:
 --   1. USUARIO            CARGO (texto livre exibido na lista do chat).
---   2. CHAT_CONVERSA      conversa DIRETA (duas pessoas) ou GRUPO. MEMBROS
+--   2. CHAT_CONVERSA      conversa DIRETA (duas pessoas), GRUPO ou CLIENTE
+--                         (uma por cliente, CLIENTE_ID único). MEMBROS
 --                         guarda ':id:id:' dos participantes ativos e é o que
 --                         a política VPD consulta (sem ciclo de políticas).
 --   3. CHAT_PARTICIPANTE  quem está em cada conversa e até onde recebeu e leu
@@ -32,11 +38,12 @@
 --   dois cinza   entregue: SEQ <= ULTIMA_ENTREGUE_SEQ de todos os outros
 --   dois azuis   lida:     SEQ <= ULTIMA_LIDA_SEQ de todos os outros
 --
--- VPD (02_vpd.sql, PKG_RTC_VPD.FN_CHAT): CHAT_CONVERSA só para quem está em
--- MEMBROS; CHAT_PARTICIPANTE, CHAT_MENSAGEM e CHAT_ANEXO só das conversas
--- visíveis. Nem o administrador do escritório lê conversa alheia. Jobs com
--- contexto de sistema veem o escritório inteiro. CHAT_PRESENCA usa
--- FN_ESCRITORIO (a equipe vê quem está online; o portal, nada).
+-- VPD (02_vpd.sql, PKG_RTC_VPD.FN_CHAT): a equipe vê as conversas em que
+-- está em MEMBROS e todas as do tipo CLIENTE do escritório; o portal vê só a
+-- conversa CLIENTE do próprio cliente; CHAT_PARTICIPANTE, CHAT_MENSAGEM e
+-- CHAT_ANEXO só das conversas visíveis. Nem o administrador do escritório lê
+-- conversa interna alheia. Jobs com contexto de sistema veem o escritório
+-- inteiro. CHAT_PRESENCA: a equipe vê o escritório; o portal, só a própria.
 --
 -- Idempotente: só ignora erros de "já existe".
 -- Compatível com 19c e 23ai (sem IF NOT EXISTS, sem BOOLEAN em tabela).
@@ -62,14 +69,15 @@ declare
             null;
     end ddl;
 
-    -- USUARIO e as tabelas do chat têm VPD e o Oracle avalia a política
-    -- durante o DDL que valida linhas (ORA-28133). Como no 01g e no 01i, as
+    -- USUARIO, CLIENTE (FK da conversa do cliente) e as tabelas do chat têm
+    -- VPD e o Oracle avalia a política durante o DDL que valida linhas
+    -- (ORA-28133). Como no 01g e no 01i, as
     -- políticas ficam desligadas só durante a migração; 02_vpd.sql as recria.
     procedure politicas(p_ligar in boolean) is
     begin
         for r in (select object_name, policy_name
                     from user_policies
-                   where object_name in ('USUARIO', 'CHAT_CONVERSA', 'CHAT_PARTICIPANTE',
+                   where object_name in ('USUARIO', 'CLIENTE', 'CHAT_CONVERSA', 'CHAT_PARTICIPANTE',
                                          'CHAT_MENSAGEM', 'CHAT_ANEXO', 'CHAT_PRESENCA'))
         loop
             dbms_rls.enable_policy(
@@ -115,6 +123,7 @@ begin
             membros              varchar2(4000 byte) default on null ':' not null,
             ultima_seq           number              default on null 0 not null,
             ultima_mensagem_em   timestamp with local time zone,
+            cliente_id           number,
             criado_por_usuario_id number,
             criado_em            timestamp with local time zone default on null systimestamp not null,
             criado_por           varchar2(255 char)  default on null coalesce(sys_context('APEX$SESSION','APP_USER'), user) not null,
@@ -123,10 +132,13 @@ begin
             constraint chat_conversa_pk primary key (conversa_id),
             constraint chat_conversa_id_esc_uk unique (conversa_id, escritorio_id),
             constraint chat_conversa_chave_uk unique (chave_direta),
-            constraint chat_conversa_tipo_ck check (tipo in ('DIRETA','GRUPO')),
+            constraint chat_conversa_cliente_uk unique (cliente_id),
+            constraint chat_conversa_tipo_ck check (tipo in ('DIRETA','GRUPO','CLIENTE')),
             constraint chat_conversa_titulo_ck check (
-                (tipo = 'DIRETA' and titulo is null and chave_direta is not null)
-                or (tipo = 'GRUPO' and titulo is not null and chave_direta is null)),
+                (tipo = 'DIRETA' and titulo is null and chave_direta is not null and cliente_id is null)
+                or (tipo = 'GRUPO' and titulo is not null and chave_direta is null and cliente_id is null)
+                or (tipo = 'CLIENTE' and titulo is null and chave_direta is null and cliente_id is not null)),
+            constraint chat_conversa_cliente_fk foreign key (cliente_id, escritorio_id) references cliente (cliente_id, escritorio_id),
             constraint chat_conversa_chave_ck check (chave_direta is null or regexp_like(chave_direta, '^[0-9]+:[0-9]+$')),
             constraint chat_conversa_membros_ck check (regexp_like(membros, '^:([0-9]+:)*$')),
             constraint chat_conversa_seq_ck check (ultima_seq >= 0),
@@ -148,9 +160,29 @@ begin
         execute immediate q'[alter table chat_conversa add (membros varchar2(4000 byte) default on null ':' not null)]';
     end loop;
     ddl(q'[alter table chat_conversa add constraint chat_conversa_membros_ck check (regexp_like(membros, '^:([0-9]+:)*$'))]');
+    -- Conversa com cliente (04/12/2026): CLIENTE_ID, tipo CLIENTE e as regras
+    -- de título/chave por tipo. Em instalação anterior as duas constraints
+    -- de tipo são trocadas (drop + add; numa instalação nova já nascem assim).
+    ddl('alter table chat_conversa add (cliente_id number)');
+    for r in (select constraint_name
+                from user_constraints
+               where table_name = 'CHAT_CONVERSA'
+                 and constraint_name in ('CHAT_CONVERSA_TIPO_CK', 'CHAT_CONVERSA_TITULO_CK')
+                 and search_condition_vc not like '%CLIENTE%')
+    loop
+        execute immediate 'alter table chat_conversa drop constraint ' || r.constraint_name;
+    end loop;
+    ddl(q'[alter table chat_conversa add constraint chat_conversa_tipo_ck check (tipo in ('DIRETA','GRUPO','CLIENTE'))]');
+    ddl(q'[alter table chat_conversa add constraint chat_conversa_titulo_ck check (
+               (tipo = 'DIRETA' and titulo is null and chave_direta is not null and cliente_id is null)
+               or (tipo = 'GRUPO' and titulo is not null and chave_direta is null and cliente_id is null)
+               or (tipo = 'CLIENTE' and titulo is null and chave_direta is null and cliente_id is not null))]');
+    ddl('alter table chat_conversa add constraint chat_conversa_cliente_uk unique (cliente_id)');
+    ddl('alter table chat_conversa add constraint chat_conversa_cliente_fk foreign key (cliente_id, escritorio_id) references cliente (cliente_id, escritorio_id)');
     ddl('create index chat_conversa_esc_ix on chat_conversa (escritorio_id, ultima_mensagem_em)');
     ddl('create index chat_conversa_criador_ix on chat_conversa (criado_por_usuario_id)');
-    ddl(q'[comment on table chat_conversa is 'Conversa do chat interno (direta ou grupo). MEMBROS é mantido pelo trigger de CHAT_PARTICIPANTE e usado pelo VPD (docs/13-chat-interno.md).']');
+    ddl(q'[comment on table chat_conversa is 'Conversa do chat (direta, grupo ou do cliente com o escritório). MEMBROS é mantido pelo trigger de CHAT_PARTICIPANTE e usado pelo VPD (docs/13-chat-interno.md).']');
+    ddl(q'[comment on column chat_conversa.cliente_id is 'Cliente da conversa do tipo CLIENTE (uma por cliente); nulo nas internas.']');
 
     ----------------------------------------------------------------------------
     -- 3. CHAT_PARTICIPANTE
@@ -207,6 +239,9 @@ begin
     --                  reenvio depois de falha de rede não duplique a mensagem.
     --    APAGADA_EM    "mensagem apagada": o texto some e os anexos são
     --                  removidos; a linha fica para não furar a sequência.
+    --    AUTOR_NOME    nome de quem escreveu, gravado pelo trigger na
+    --                  inclusão: o portal não lê USUARIO da equipe (VPD) e
+    --                  precisa mostrar quem respondeu.
     ----------------------------------------------------------------------------
     ddl(q'[
         create table chat_mensagem (
@@ -215,6 +250,7 @@ begin
             conversa_id          number              not null,
             seq                  number              not null,
             autor_usuario_id     number,
+            autor_nome           varchar2(150 char),
             tipo                 varchar2(10 char)   default on null 'TEXTO' not null,
             texto                clob,
             qtd_anexos           number(2)           default on null 0 not null,
@@ -234,6 +270,28 @@ begin
             constraint chat_mensagem_conv_fk foreign key (conversa_id, escritorio_id) references chat_conversa (conversa_id, escritorio_id) on delete cascade,
             constraint chat_mensagem_autor_fk foreign key (autor_usuario_id, escritorio_id) references usuario (usuario_id, escritorio_id)
         )]');
+    ddl('alter table chat_mensagem add (autor_nome varchar2(150 char))');
+    -- mensagens de antes da coluna: nome atual do autor (trigger de alteração
+    -- desligado só aqui; ele recusa mudança feita por quem não é o autor)
+    declare
+        e_sem_trigger exception; pragma exception_init(e_sem_trigger, -4080);
+    begin
+        begin
+            execute immediate 'alter trigger chat_mensagem_bud disable';
+        exception
+            when e_sem_trigger then null;
+        end;
+        execute immediate q'[
+            update chat_mensagem m
+               set autor_nome = (select u.nome from usuario u where u.usuario_id = m.autor_usuario_id)
+             where autor_nome is null
+               and autor_usuario_id is not null]';
+        begin
+            execute immediate 'alter trigger chat_mensagem_bud enable';
+        exception
+            when e_sem_trigger then null;
+        end;
+    end;
     ddl('create index chat_mensagem_autor_ix on chat_mensagem (autor_usuario_id, escritorio_id)');
     ddl('create index chat_mensagem_esc_ix on chat_mensagem (escritorio_id, criado_em)');
     -- reenvio com o mesmo REF_CLIENTE do mesmo autor: ORA-00001 (o pacote
@@ -318,8 +376,9 @@ end;
 --      -20220 sem permissão (não participa, não é o autor, linha de outro)
 --      -20221 alteração não permitida (campo fixo, histórico)
 --      -20222 limite do chat (pessoas no grupo)
---      -20223 participante inválido (portal, inativo, fora do escritório,
---             terceira pessoa numa conversa direta)
+--      -20223 participante inválido (portal fora da conversa do próprio
+--             cliente, inativo, fora do escritório, terceira pessoa numa
+--             conversa direta)
 --------------------------------------------------------------------------------
 
 -- Conversa: criador entra em MEMBROS na inclusão; tipo e chave não mudam;
@@ -347,6 +406,12 @@ begin
                 raise_application_error(-20220, 'Entre no Ecloud para usar o chat.');
             end if;
             :new.criado_por_usuario_id := to_number(l_usuario);
+            -- portal: só abre a conversa do próprio cliente e nada interno
+            if sys_context('CTX_ECLOUD','PERFIL') = 'CLIENTE'
+               and (:new.tipo <> 'CLIENTE'
+                    or nvl(:new.cliente_id, -1) <> nvl(to_number(sys_context('CTX_ECLOUD','CLIENTE_ID')), -2)) then
+                raise_application_error(-20220, 'Pelo portal só existe a conversa com o seu escritório.');
+            end if;
         end if;
         -- o criador precisa enxergar a conversa (VPD) até os participantes
         -- entrarem; depois o trigger de CHAT_PARTICIPANTE recalcula
@@ -357,8 +422,9 @@ begin
         if :new.tipo <> :old.tipo
            or :new.escritorio_id <> :old.escritorio_id
            or nvl(:new.chave_direta, '-') <> nvl(:old.chave_direta, '-')
+           or nvl(:new.cliente_id, -1) <> nvl(:old.cliente_id, -1)
            or nvl(:new.criado_por_usuario_id, -1) <> nvl(:old.criado_por_usuario_id, -1) then
-            raise_application_error(-20221, 'O tipo, o escritório e os donos de uma conversa não mudam.');
+            raise_application_error(-20221, 'O tipo, o escritório, o cliente e os donos de uma conversa não mudam.');
         end if;
         if :new.ultima_seq < :old.ultima_seq then
             raise_application_error(-20221, 'A numeração das mensagens não volta.');
@@ -369,8 +435,9 @@ begin
 end;
 /
 
--- Participante: só a equipe do escritório; na direta, só as duas pessoas da
--- chave; marcas de entrega e leitura não regridem e só a própria pessoa as
+-- Participante: equipe do escritório; na direta, só as duas pessoas da
+-- chave; pessoa do portal (perfil CLIENTE) só na conversa CLIENTE do próprio
+-- cliente; marcas de entrega e leitura não regridem e só a própria pessoa as
 -- move; saída é por SAIU_EM (exclusão só pelo sistema).
 create or replace trigger chat_participante_biud
 before insert or update or delete on chat_participante
@@ -380,8 +447,10 @@ declare
     l_usuario  number  := to_number(sys_context('CTX_ECLOUD','USUARIO_ID'));
     l_perfil   usuario.perfil%type;
     l_ativo    usuario.ativo%type;
+    l_cli_usu  usuario.cliente_id%type;
     l_tipo     chat_conversa.tipo%type;
     l_chave    chat_conversa.chave_direta%type;
+    l_cli_cnv  chat_conversa.cliente_id%type;
 begin
     if deleting then
         if not l_sistema then
@@ -394,28 +463,32 @@ begin
 
     if inserting then
         begin
-            select perfil, ativo into l_perfil, l_ativo
+            select perfil, ativo, cliente_id into l_perfil, l_ativo, l_cli_usu
               from usuario
              where usuario_id = :new.usuario_id;
         exception
             when no_data_found then
                 raise_application_error(-20223, 'Usuário não encontrado neste escritório.');
         end;
-        if l_perfil = 'CLIENTE' then
-            raise_application_error(-20223, 'O chat interno é só da equipe do escritório; clientes usam o protocolo.');
-        elsif l_ativo <> 'S' then
+        if l_ativo <> 'S' then
             raise_application_error(-20223, 'Usuário inativo não entra em conversas.');
         end if;
 
         begin
-            select tipo, chave_direta into l_tipo, l_chave
+            select tipo, chave_direta, cliente_id into l_tipo, l_chave, l_cli_cnv
               from chat_conversa
              where conversa_id = :new.conversa_id;
         exception
             when no_data_found then
                 raise_application_error(-20220, 'Você não participa desta conversa.');
         end;
-        if l_tipo = 'DIRETA' then
+        if l_perfil = 'CLIENTE'
+           and (l_tipo <> 'CLIENTE' or nvl(l_cli_usu, -1) <> nvl(l_cli_cnv, -2)) then
+            raise_application_error(-20223, 'O chat interno é só da equipe; o cliente fala só na conversa do próprio cliente.');
+        end if;
+        if l_tipo = 'CLIENTE' then
+            :new.papel := 'MEMBRO';
+        elsif l_tipo = 'DIRETA' then
             if ':' || l_chave || ':' not like '%:' || :new.usuario_id || ':%' then
                 raise_application_error(-20223, 'Conversa direta é só entre as duas pessoas; crie um grupo.');
             end if;
@@ -518,6 +591,15 @@ begin
     :new.editada_em := null;
     :new.apagada_em := null;
     :new.criado_em  := systimestamp;
+    -- nome de quem escreveu, para o portal (que não lê USUARIO da equipe)
+    :new.autor_nome := null;
+    if :new.autor_usuario_id is not null then
+        begin
+            select nome into :new.autor_nome from usuario where usuario_id = :new.autor_usuario_id;
+        exception
+            when no_data_found then null;
+        end;
+    end if;
 
     update chat_conversa
        set ultima_seq         = ultima_seq + 1,
@@ -568,6 +650,7 @@ begin
        or :new.seq <> :old.seq
        or :new.escritorio_id <> :old.escritorio_id
        or nvl(:new.autor_usuario_id, -1) <> nvl(:old.autor_usuario_id, -1)
+       or nvl(:new.autor_nome, '-') <> nvl(:old.autor_nome, '-')
        or :new.tipo <> :old.tipo
        or :new.criado_em <> :old.criado_em
        or nvl(:new.ref_cliente, '-') <> nvl(:old.ref_cliente, '-') then

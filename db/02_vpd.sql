@@ -20,9 +20,12 @@
 --      sessão do APEX por USAR_LINK) só enxergam as tabelas do protocolo,
 --      e só as linhas do próprio cliente; todas as outras tabelas de
 --      negócio devolvem 1=0 para eles (falha fechada).
---   6. Chat interno (docs/13-chat-interno.md): FN_CHAT restringe também por
---      pessoa. Só quem participa da conversa (CHAT_CONVERSA.MEMBROS) vê a
+--   6. Chat (docs/13-chat-interno.md): FN_CHAT restringe também por pessoa.
+--      Conversa interna (DIRETA/GRUPO): só quem participa (MEMBROS) vê a
 --      conversa, as mensagens e os anexos, nem o administrador do escritório.
+--      Conversa CLIENTE: toda a equipe do escritório (caixa comum) e as
+--      pessoas do portal do próprio cliente; o link mágico, nada. É a única
+--      exceção à regra 5 fora do protocolo.
 --
 -- Pré-requisito: 00_pre_requisitos.sql (EXECUTE em DBMS_RLS e CREATE ANY CONTEXT).
 -- Idempotente: recria o contexto/pacotes e substitui as políticas.
@@ -572,15 +575,19 @@ as
     -- da própria ação (dos protocolos que ele vê), sem poder ler a fila.
     function fn_protocolo_notif_inclusao(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 
-    -- Chat interno (01j_tabelas_chat.sql). Só quem participa enxerga, nem o
-    -- administrador do escritório lê conversa alheia:
-    --   CHAT_CONVERSA      escritório do contexto e USUARIO_ID em MEMBROS
+    -- Chat (01j_tabelas_chat.sql). Conversa interna só para quem participa
+    -- (nem o administrador do escritório lê conversa alheia); conversa
+    -- CLIENTE para toda a equipe e para o portal do próprio cliente:
+    --   CHAT_CONVERSA      equipe: escritório e (USUARIO_ID em MEMBROS ou
+    --                      TIPO = CLIENTE); portal: escritório, TIPO = CLIENTE
+    --                      e CLIENTE_ID do contexto
     --   CHAT_PARTICIPANTE, CHAT_MENSAGEM, CHAT_ANEXO
     --                      escritório do contexto e conversa visível (a
     --                      subconsulta passa pela política de CHAT_CONVERSA,
     --                      que não lê nenhuma tabela: sem ciclo de políticas)
+    --   CHAT_PRESENCA      equipe: o escritório; portal: só a própria linha
     -- Sistema (jobs, expurgo): o escritório inteiro (ou tudo, sem escritório).
-    -- Portal do cliente e link mágico: nada.
+    -- Link mágico: nada.
     function fn_chat(p_schema in varchar2, p_objeto in varchar2) return varchar2;
 end pkg_rtc_vpd;
 /
@@ -748,18 +755,41 @@ as
     end fn_protocolo_notif_inclusao;
 
     function fn_chat(p_schema in varchar2, p_objeto in varchar2) return varchar2 is
+        c_pred_usuario constant varchar2(80) :=
+            q'[usuario_id = to_number(sys_context('CTX_ECLOUD','USUARIO_ID'))]';
+        c_pred_da_conversa constant varchar2(80) :=
+            'conversa_id in (select c.conversa_id from chat_conversa c)';
     begin
         if portal then
-            return c_pred_nada;
+            -- pessoa do portal (perfil CLIENTE): só a conversa CLIENTE do
+            -- próprio cliente e a própria presença; link mágico: nada
+            if pkg_ecloud_ctx.is_link or not tem_escritorio
+               or sys_context('CTX_ECLOUD', 'CLIENTE_ID') is null
+               or sys_context('CTX_ECLOUD', 'USUARIO_ID') is null then
+                return c_pred_nada;
+            end if;
+            case p_objeto
+                when 'CHAT_CONVERSA' then
+                    return c_pred_escritorio || q'[ and tipo = 'CLIENTE' and ]' || c_pred_cliente;
+                when 'CHAT_PRESENCA' then
+                    return c_pred_escritorio || ' and ' || c_pred_usuario;
+                else
+                    return c_pred_escritorio || ' and ' || c_pred_da_conversa;
+            end case;
         elsif pkg_ecloud_ctx.is_sistema then
             return case when tem_escritorio then c_pred_escritorio end;
         elsif tem_escritorio and sys_context('CTX_ECLOUD', 'USUARIO_ID') is not null then
-            if p_objeto = 'CHAT_CONVERSA' then
-                return c_pred_escritorio
-                    || q'[ and instr(membros, ':' || sys_context('CTX_ECLOUD','USUARIO_ID') || ':') > 0]';
-            end if;
-            return c_pred_escritorio
-                || ' and conversa_id in (select c.conversa_id from chat_conversa c)';
+            case p_objeto
+                when 'CHAT_CONVERSA' then
+                    -- internas em que participa + todas as de clientes
+                    return c_pred_escritorio
+                        || q'[ and (instr(membros, ':' || sys_context('CTX_ECLOUD','USUARIO_ID') || ':') > 0]'
+                        || q'[ or tipo = 'CLIENTE')]';
+                when 'CHAT_PRESENCA' then
+                    return c_pred_escritorio;
+                else
+                    return c_pred_escritorio || ' and ' || c_pred_da_conversa;
+            end case;
         end if;
         return c_pred_nada;
     end fn_chat;
@@ -825,13 +855,14 @@ declare
         t_pol('HONORARIO_COBRANCA',  'PKG_RTC_VPD.FN_ESCRITORIO'),
         t_pol('HONORARIO_EVENTO',    'PKG_RTC_VPD.FN_ESCRITORIO'),
         t_pol('HONORARIO_AVISO',     'PKG_RTC_VPD.FN_LOG'),
-        -- Chat interno (01j_tabelas_chat.sql): só os participantes. A
-        -- presença (quem está online) é do escritório inteiro.
+        -- Chat (01j_tabelas_chat.sql): conversa interna só para os
+        -- participantes; conversa CLIENTE para a equipe e o portal do próprio
+        -- cliente. Presença: a equipe vê o escritório; o portal, só a própria.
         t_pol('CHAT_CONVERSA',       'PKG_RTC_VPD.FN_CHAT'),
         t_pol('CHAT_PARTICIPANTE',   'PKG_RTC_VPD.FN_CHAT'),
         t_pol('CHAT_MENSAGEM',       'PKG_RTC_VPD.FN_CHAT'),
         t_pol('CHAT_ANEXO',          'PKG_RTC_VPD.FN_CHAT'),
-        t_pol('CHAT_PRESENCA',       'PKG_RTC_VPD.FN_ESCRITORIO'));
+        t_pol('CHAT_PRESENCA',       'PKG_RTC_VPD.FN_CHAT'));
         -- Consulta de CNPJ (01h_tabelas_cnpj.sql): CNPJ_CONSULTA não tem
         -- política de propósito. É cache de dado público da Receita, comum a
         -- todos os escritórios, sem ESCRITORIO_ID e sem registro de quem

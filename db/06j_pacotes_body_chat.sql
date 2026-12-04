@@ -916,6 +916,26 @@ as
         return nvl(l_json, to_clob('[]'));
     end usuarios_json;
 
+    ----------------------------------------------------------------------------
+    -- Conversa com cliente (fase 1 de 04/12/2026): só a assinatura, para o
+    -- pacote continuar compilando com a spec nova. A implementação entra na
+    -- fase 2; até lá respondem -20221.
+    ----------------------------------------------------------------------------
+    function abrir_cliente(p_cliente_id in number) return number is
+    begin
+        raise_application_error(c_err_alteracao, 'A conversa com clientes ainda não está disponível.');
+    end abrir_cliente;
+
+    function minha_conversa return number is
+    begin
+        raise_application_error(c_err_alteracao, 'A conversa com o escritório ainda não está disponível.');
+    end minha_conversa;
+
+    function clientes_json(p_busca in varchar2 default null) return clob is
+    begin
+        raise_application_error(c_err_alteracao, 'A conversa com clientes ainda não está disponível.');
+    end clientes_json;
+
     function sincronizar(
         p_conversa_id in number   default null,
         p_desde_seq   in number   default 0,

@@ -22,7 +22,8 @@ pedido e ambiente informados.
 
 | Entra | Fica de fora (por ora) |
 |---|---|
-| Conversa direta (duas pessoas) e grupo (até 100) | Clientes do portal (eles têm o protocolo) |
+| Conversa direta (duas pessoas) e grupo (até 100) | Link mágico do protocolo (não identifica a pessoa) |
+| Conversa de cada cliente com o escritório (seção 12) | Aviso por e-mail/WhatsApp de mensagem nova ao cliente |
 | Texto até 4000 caracteres, com emoji Unicode | Chamadas de voz e vídeo |
 | Até 5 anexos de até 10 MiB cada por mensagem | Responder ou encaminhar mensagem específica |
 | Checks de gravada, entregue e lida | "Digitando..." |
@@ -30,9 +31,9 @@ pedido e ambiente informados.
 | Editar (15 min) e apagar a própria mensagem | Reações com emoji |
 | Fixar e silenciar conversa | Busca dentro de anexos |
 
-Só a equipe usa o chat: perfis `ADMINISTRADOR`, `CONTADOR` e `ASSISTENTE`.
-O perfil `CLIENTE` e o link mágico não enxergam nada (VPD) e não entram como
-participantes (trigger, `ORA-20223`).
+As conversas internas são só da equipe: perfis `ADMINISTRADOR`, `CONTADOR` e
+`ASSISTENTE`. O perfil `CLIENTE` fala só na conversa do próprio cliente
+(seção 12); o link mágico não enxerga nada (VPD).
 
 O filtro "Projects" do layout virou **Grupos**, porque o Ecloud não tem
 projetos. Filtros: **Todas**, **Não lidas** e **Grupos**.
@@ -255,3 +256,36 @@ Erros do chat: `-20220` sem permissão, `-20221` alteração não permitida,
 
 * **Fase 4:** deploy, com pedido explícito e ambiente informado. Depois do
   import, `exec pkg_ecloud_chat.criar_jobs` se o job de expurgo ainda não existe.
+
+## 12. Conversa com cliente
+
+Pedido do Daniel em 04/12/2026 ("vamos abrir para os clientes"). Decisão no
+mesmo dia: **toda a equipe vê e responde** as conversas dos clientes (caixa
+comum, como o protocolo).
+
+| Regra | Onde |
+|---|---|
+| Uma conversa por cliente (`CHAT_CONVERSA.TIPO = 'CLIENTE'`, `CLIENTE_ID` único, FK composta com o escritório) | `01j_tabelas_chat.sql` |
+| Portal (perfil `CLIENTE`) vê só a conversa do próprio cliente e só a própria presença; não cria nem entra em conversa interna | `FN_CHAT`, triggers da conversa e do participante (`-20220`, `-20223`) |
+| Toda a equipe do escritório vê todas as conversas `CLIENTE` (sem precisar estar em `MEMBROS`); as internas continuam só para os participantes | `FN_CHAT` |
+| Pessoa de outro cliente não entra; link mágico não vê nada; outro escritório não vê nada | `FN_CHAT`, trigger do participante |
+| Participante da conversa do cliente é sempre `MEMBRO` (não há administrador) | trigger do participante |
+| `CHAT_MENSAGEM.AUTOR_NOME`: nome de quem escreveu, gravado na inclusão, porque o portal não lê `USUARIO` da equipe | trigger `chat_mensagem_bi` |
+
+Checks na conversa do cliente: são dois lados. A mensagem da equipe fica
+entregue/lida quando alguém do cliente recebeu/leu; a do cliente, quando
+alguém da equipe recebeu/leu.
+
+Fases:
+
+1. **Modelo, VPD, specs e testes** (`fase1_vpd.sql`, bloco "Chat com
+   cliente"). A spec ganhou `ABRIR_CLIENTE`, `MINHA_CONVERSA`,
+   `CLIENTES_JSON` e o filtro `C_FILTRO_CLIENTES`. No body ficam só stubs
+   que respondem `-20221` até a fase 2, para o pacote continuar compilando.
+2. Pacote: portal nas rotinas de mensagem, participação automática da
+   equipe, checks por lado, lista com o nome do cliente, testes em
+   `fase2_chat.sql`.
+3. Telas: filtro **Clientes** e "Nova conversa > Cliente" na página 150;
+   página 136 **Mensagens** no portal (entra na lista da autorização
+   `usuario-cadastrado`), com o selo no menu do portal.
+4. Deploy, com pedido e ambiente informados.
