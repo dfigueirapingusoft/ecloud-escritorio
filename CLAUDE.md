@@ -200,7 +200,9 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   faz commit (o APEX grava ao fim da chamada AJAX). `MEMBROS` é `VARCHAR2(4000 BYTE)`: com `MAX_STRING_SIZE = EXTENDED`
   (ADB) coluna `4000 CHAR` vira LOB e `RETURNING` com trigger deu ORA-22275. App: página 150 (`chat.js`), 151
   (download), callbacks `CHAT_SINCRONIZAR`/`CHAT_ENVIAR`/`CHAT_ANEXO`/`CHAT_ACAO` (respondem `{"erro"}`), selo pelo
-  `chat-selo.js` (app inteiro) com o marcador `#ecChatSelo` da página 0.
+  `chat-selo.js` (app inteiro) com o marcador `#ecChatSelo` da página 0. Conversa com cliente (tipo `CLIENTE`, uma por
+  cliente, seção 12 do doc): toda a equipe vê e responde (caixa comum, decisão do Daniel em 04/12/2026), o portal vê só a
+  do próprio cliente, o link mágico nada; `AUTOR_NOME` na mensagem porque o portal não lê `USUARIO` da equipe.
 * ADB: rode instalar e testes pelo serviço `_tp`; em `_high`/`_medium` a sessão pode parar em `resmgr:pq queued`
   (os scripts desligam o paralelismo da própria sessão).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
