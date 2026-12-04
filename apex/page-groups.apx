@@ -33,3 +33,7 @@ pageGroup protocolo (
 pageGroup honorarios (
     name: Honorários
 )
+
+pageGroup chat (
+    name: Chat interno
+)

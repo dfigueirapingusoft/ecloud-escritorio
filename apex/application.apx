@@ -65,6 +65,9 @@ app ECLOUD (
             #APP_FILES#app.css
         ]
     }
+    javaScript {
+        fileUrls: #APP_FILES#chat-selo.js
+    }
     authentication {
         scheme: @ecloud-login
     }

@@ -57,7 +57,7 @@ db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+
            08_ords_aviso_stone.sql (webhooks Stone, Focus e honorários),
            instalar.sql, manutencao_limpar_schema_errado.sql (objetos instalados no schema errado), testes/
 apex/      fonte APEXlang 26.2 (fase 3): application.apx, shared-components/ (static-files/app.css com a
-           paleta Ecloud, anuncios.js, depoimentos.js, cep.js, app-processes.apx), pages/
+           paleta Ecloud, anuncios.js, depoimentos.js, cep.js, chat.js/chat.css/chat-selo.js, app-processes.apx), pages/
 docs/      01-arquitetura.md, 02-app-apex.md, 03-deploy.md, 04-escopo-agro.md (roadmap Agro),
            05-modulo-a-rural.md, 06-vitrine-login.md (layout do Mecânico VIP, anúncios e depoimentos),
            07-autocadastro-assinatura.md (login próprio, planos e cobrança Stone; páginas 106-113 do app),
@@ -198,7 +198,9 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   Ordem por `SEQ` por conversa (trigger trava a conversa), nunca por identidade. Na criação o criador entra primeiro;
   sair do grupo é no contexto de sistema do escritório. Anexos em BLOB (10 MiB, 5 por mensagem). `SINCRONIZAR` não
   faz commit (o APEX grava ao fim da chamada AJAX). `MEMBROS` é `VARCHAR2(4000 BYTE)`: com `MAX_STRING_SIZE = EXTENDED`
-  (ADB) coluna `4000 CHAR` vira LOB e `RETURNING` com trigger deu ORA-22275.
+  (ADB) coluna `4000 CHAR` vira LOB e `RETURNING` com trigger deu ORA-22275. App: página 150 (`chat.js`), 151
+  (download), callbacks `CHAT_SINCRONIZAR`/`CHAT_ENVIAR`/`CHAT_ANEXO`/`CHAT_ACAO` (respondem `{"erro"}`), selo pelo
+  `chat-selo.js` (app inteiro) com o marcador `#ecChatSelo` da página 0.
 * ADB: rode instalar e testes pelo serviço `_tp`; em `_high`/`_medium` a sessão pode parar em `resmgr:pq queued`
   (os scripts desligam o paralelismo da própria sessão).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue

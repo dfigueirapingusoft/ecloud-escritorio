@@ -34,6 +34,21 @@ file "app.css" (
     charSet: utf-8
 )
 
+file "chat-selo.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
+file "chat.css" (
+    mimeType: text/css
+    charSet: utf-8
+)
+
+file "chat.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
 file "cep.js" (
     mimeType: text/javascript
     charSet: utf-8

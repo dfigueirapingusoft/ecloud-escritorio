@@ -57,3 +57,255 @@ appProcess acesso-assinatura (
         comments: Bloqueio do escritório suspenso e troca obrigatória de senha (docs/07-autocadastro-assinatura.md).
     }
 )
+
+appProcess chat-sincronizar (
+    name: CHAT_SINCRONIZAR
+    type: executeCode
+    source {
+        plsqlCode:
+            ```plsql
+            -- Polling do chat (docs/13-chat-interno.md, seção 4). Chamado pelo chat.js
+            -- a cada 3 s com a conversa aberta e pelo chat-selo.js a cada 20 s nas
+            -- outras páginas (só o selo de não lidas). x01 = conversa aberta (ou nulo),
+            -- x02 = maior SEQ que o navegador já tem, x03 = aba visível (S/N),
+            -- x04 = devolver a lista de conversas (S/N). SINCRONIZAR não faz commit:
+            -- o APEX grava presença e marcas de entrega/leitura ao fim da chamada.
+            declare
+                l_json clob;
+                l_erro json_object_t := json_object_t();
+                l_msg  varchar2(4000);
+            begin
+                l_json := pkg_ecloud_chat.sincronizar(
+                    p_conversa_id => to_number(apex_application.g_x01 default null on conversion error),
+                    p_desde_seq   => nvl(to_number(apex_application.g_x02 default null on conversion error), 0),
+                    p_visivel     => case apex_application.g_x03 when 'N' then 'N' else 'S' end,
+                    p_lista       => case apex_application.g_x04 when 'N' then 'N' else 'S' end);
+                apex_util.prn(p_clob => l_json, p_escape => false);
+            exception
+                when others then
+                    rollback;
+                    -- -20220..-20225 são mensagens do chat para a tela; o resto vai só para o debug.
+                    if sqlcode between -20225 and -20220 then
+                        l_msg := regexp_replace(regexp_substr(sqlerrm, '^[^' || chr(10) || ']+'), '^ORA-[0-9]+: ');
+                    else
+                        apex_debug.error('CHAT_SINCRONIZAR: %s', sqlerrm);
+                        l_msg := 'Não foi possível atualizar o chat agora.';
+                    end if;
+                    l_erro.put('erro', l_msg);
+                    htp.prn(l_erro.to_string);
+            end;
+            ```
+    }
+    execution {
+        sequence: 30
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+    comments {
+        comments: Polling do chat interno e do selo de não lidas (PKG_ECLOUD_CHAT.SINCRONIZAR).
+    }
+)
+
+appProcess chat-enviar (
+    name: CHAT_ENVIAR
+    type: executeCode
+    source {
+        plsqlCode:
+            ```plsql
+            -- Envia uma mensagem: x01 = conversa, x02 = REF_CLIENTE (UUID do navegador,
+            -- torna o reenvio idempotente), p_clob_01 = texto, f01 = anexos já enviados
+            -- por CHAT_ANEXO. Devolve {"mensagemId": n}; o chat.js sincroniza em seguida.
+            declare
+                l_anexos apex_t_number := apex_t_number();
+                l_id     number;
+                l_resp   json_object_t := json_object_t();
+                l_msg    varchar2(4000);
+            begin
+                for i in 1 .. apex_application.g_f01.count loop
+                    if to_number(apex_application.g_f01(i) default null on conversion error) is not null then
+                        l_anexos.extend;
+                        l_anexos(l_anexos.last) := to_number(apex_application.g_f01(i));
+                    end if;
+                end loop;
+                l_id := pkg_ecloud_chat.enviar(
+                    p_conversa_id => to_number(apex_application.g_x01 default null on conversion error),
+                    p_texto       => apex_application.g_clob_01,
+                    p_anexos      => l_anexos,
+                    p_ref_cliente => substr(apex_application.g_x02, 1, 64));
+                l_resp.put('mensagemId', l_id);
+                htp.prn(l_resp.to_string);
+            exception
+                when others then
+                    rollback;
+                    if sqlcode between -20225 and -20220 then
+                        l_msg := regexp_replace(regexp_substr(sqlerrm, '^[^' || chr(10) || ']+'), '^ORA-[0-9]+: ');
+                    else
+                        apex_debug.error('CHAT_ENVIAR: %s', sqlerrm);
+                        l_msg := 'Não foi possível enviar a mensagem. Tente de novo.';
+                    end if;
+                    l_resp.put('erro', l_msg);
+                    htp.prn(l_resp.to_string);
+            end;
+            ```
+    }
+    execution {
+        sequence: 40
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+    comments {
+        comments: Envio de mensagem do chat interno (PKG_ECLOUD_CHAT.ENVIAR).
+    }
+)
+
+appProcess chat-anexo (
+    name: CHAT_ANEXO
+    type: executeCode
+    source {
+        plsqlCode:
+            ```plsql
+            -- Sobe um anexo antes do envio: x01 = conversa, x02 = nome do arquivo,
+            -- x03 = MIME informado pelo navegador, p_clob_01 = conteúdo em base64.
+            -- O pacote confere extensão, MIME e tamanho (10 MiB, ORA-20224) e devolve o
+            -- id do anexo pendente, que vai no f01 do CHAT_ENVIAR.
+            declare
+                l_id   number;
+                l_resp json_object_t := json_object_t();
+                l_msg  varchar2(4000);
+            begin
+                l_id := pkg_ecloud_chat.receber_anexo(
+                    p_conversa_id  => to_number(apex_application.g_x01 default null on conversion error),
+                    p_nome_arquivo => substr(apex_application.g_x02, 1, 255),
+                    p_mime_type    => substr(apex_application.g_x03, 1, 255),
+                    p_conteudo     => apex_web_service.clobbase642blob(apex_application.g_clob_01));
+                l_resp.put('anexoId', l_id);
+                htp.prn(l_resp.to_string);
+            exception
+                when others then
+                    rollback;
+                    if sqlcode between -20225 and -20220 then
+                        l_msg := regexp_replace(regexp_substr(sqlerrm, '^[^' || chr(10) || ']+'), '^ORA-[0-9]+: ');
+                    else
+                        apex_debug.error('CHAT_ANEXO: %s', sqlerrm);
+                        l_msg := 'Não foi possível anexar o arquivo.';
+                    end if;
+                    l_resp.put('erro', l_msg);
+                    htp.prn(l_resp.to_string);
+            end;
+            ```
+    }
+    execution {
+        sequence: 50
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+    comments {
+        comments: Upload de anexo do chat interno (PKG_ECLOUD_CHAT.RECEBER_ANEXO).
+    }
+)
+
+appProcess chat-acao (
+    name: CHAT_ACAO
+    type: executeCode
+    source {
+        plsqlCode:
+            ```plsql
+            -- Demais ações do chat (x01 = ação). Parâmetros por ação:
+            --   USUARIOS        x02 busca                      -> {"usuarios": [...]}
+            --   ABRIR_DIRETA    x02 usuário                    -> {"conversaId": n}
+            --   CRIAR_GRUPO     x02 título, f01 usuários       -> {"conversaId": n}
+            --   RENOMEAR        x02 conversa, x03 título
+            --   ADICIONAR       x02 conversa, f01 usuários
+            --   REMOVER         x02 conversa, x03 usuário
+            --   PROMOVER        x02 conversa, x03 usuário
+            --   SAIR            x02 conversa
+            --   PREFERENCIAS    x02 conversa, x03 fixada, x04 silenciada (S/N ou nulo)
+            --   ANTERIORES      x02 conversa, x03 SEQ mais antiga na tela -> {"mensagens": [...]}
+            --   EDITAR          x02 mensagem, p_clob_01 texto
+            --   APAGAR          x02 mensagem
+            --   DESCARTAR_ANEXO x02 anexo
+            -- Resposta {"ok": true, ...} ou {"erro": "..."}.
+            declare
+                l_acao  varchar2(30) := upper(apex_application.g_x01);
+                l_n2    number := to_number(apex_application.g_x02 default null on conversion error);
+                l_n3    number := to_number(apex_application.g_x03 default null on conversion error);
+                l_lista apex_t_number := apex_t_number();
+                l_resp  json_object_t := json_object_t();
+                l_msg   varchar2(4000);
+            begin
+                for i in 1 .. apex_application.g_f01.count loop
+                    if to_number(apex_application.g_f01(i) default null on conversion error) is not null then
+                        l_lista.extend;
+                        l_lista(l_lista.last) := to_number(apex_application.g_f01(i));
+                    end if;
+                end loop;
+
+                case l_acao
+                    when 'USUARIOS' then
+                        l_resp.put('usuarios', json_array_t(pkg_ecloud_chat.usuarios_json(substr(apex_application.g_x02, 1, 100))));
+                    when 'ABRIR_DIRETA' then
+                        l_resp.put('conversaId', pkg_ecloud_chat.abrir_direta(l_n2));
+                    when 'CRIAR_GRUPO' then
+                        l_resp.put('conversaId', pkg_ecloud_chat.criar_grupo(substr(apex_application.g_x02, 1, 200), l_lista));
+                    when 'RENOMEAR' then
+                        pkg_ecloud_chat.renomear_grupo(l_n2, substr(apex_application.g_x03, 1, 200));
+                    when 'ADICIONAR' then
+                        pkg_ecloud_chat.adicionar_participantes(l_n2, l_lista);
+                    when 'REMOVER' then
+                        pkg_ecloud_chat.remover_participante(l_n2, l_n3);
+                    when 'PROMOVER' then
+                        pkg_ecloud_chat.promover_admin(l_n2, l_n3);
+                    when 'SAIR' then
+                        pkg_ecloud_chat.sair_grupo(l_n2);
+                    when 'PREFERENCIAS' then
+                        pkg_ecloud_chat.definir_preferencias(
+                            p_conversa_id => l_n2,
+                            p_fixada      => case when apex_application.g_x03 in ('S', 'N') then apex_application.g_x03 end,
+                            p_silenciada  => case when apex_application.g_x04 in ('S', 'N') then apex_application.g_x04 end);
+                    when 'ANTERIORES' then
+                        l_resp.put('mensagens', json_array_t(pkg_ecloud_chat.mensagens_json(
+                            p_conversa_id => l_n2,
+                            p_antes_seq   => greatest(nvl(l_n3, 1), 1))));
+                    when 'EDITAR' then
+                        pkg_ecloud_chat.editar(l_n2, apex_application.g_clob_01);
+                    when 'APAGAR' then
+                        pkg_ecloud_chat.apagar(l_n2);
+                    when 'DESCARTAR_ANEXO' then
+                        pkg_ecloud_chat.descartar_anexo(l_n2);
+                    else
+                        raise_application_error(-20221, 'Ação desconhecida no chat: ' || substr(l_acao, 1, 30));
+                end case;
+                l_resp.put('ok', true);
+                apex_util.prn(p_clob => l_resp.to_clob, p_escape => false);
+            exception
+                when others then
+                    rollback;
+                    if sqlcode between -20225 and -20220 then
+                        l_msg := regexp_replace(regexp_substr(sqlerrm, '^[^' || chr(10) || ']+'), '^ORA-[0-9]+: ');
+                    else
+                        apex_debug.error('CHAT_ACAO %s: %s', l_acao, sqlerrm);
+                        l_msg := 'Não foi possível concluir a ação no chat.';
+                    end if;
+                    l_resp := json_object_t();
+                    l_resp.put('erro', l_msg);
+                    htp.prn(l_resp.to_string);
+            end;
+            ```
+    }
+    execution {
+        sequence: 60
+        point: ajaxCallback
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+    comments {
+        comments: Conversas, grupos, edição, exclusão e mensagens antigas do chat interno (PKG_ECLOUD_CHAT).
+    }
+)

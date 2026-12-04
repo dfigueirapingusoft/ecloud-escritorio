@@ -1,0 +1,59 @@
+page 150 (
+    name: Chat
+    alias: CHAT
+    title: Chat
+    pageGroup: @chat
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        warnOnUnsavedChanges: false
+    }
+    javaScript {
+        fileUrls: #APP_FILES#chat.js
+        executeWhenPageLoads: ecChat.iniciar("#ecChat");
+    }
+    css {
+        fileUrls: #APP_FILES#chat.css
+    }
+    security {
+        authorizationScheme: @equipe-escritorio
+    }
+
+    region chat (
+        name: Chat
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                -- Contêiner do chat (docs/13-chat-interno.md). O chat.js monta a lista de
+                -- conversas e a conversa aberta e fala com o banco pelos Ajax Callbacks
+                -- CHAT_SINCRONIZAR, CHAT_ENVIAR, CHAT_ANEXO e CHAT_ACAO. Os limites vêm
+                -- das constantes de PKG_ECLOUD_CHAT; os links de anexo apontam para a
+                -- página 151 (999999999 é trocado pelo id do anexo no navegador).
+                return '<div id="ecChat" class="ec-chat"'
+                    || ' data-poll="' || pkg_ecloud_chat.c_poll_conversa_ms || '"'
+                    || ' data-max-texto="' || pkg_ecloud_chat.c_max_texto || '"'
+                    || ' data-max-anexo="' || pkg_ecloud_chat.c_max_anexo_bytes || '"'
+                    || ' data-max-anexos="' || pkg_ecloud_chat.c_max_anexos_msg || '"'
+                    || ' data-max-titulo="' || pkg_ecloud_chat.c_max_titulo || '"'
+                    || ' data-editar-minutos="' || pkg_ecloud_chat.c_editar_minutos || '"'
+                    || ' data-extensoes="' || apex_escape.html_attribute(pkg_ecloud_chat.c_extensoes) || '"'
+                    || ' data-url-baixar="' || apex_escape.html_attribute(apex_page.get_url(
+                           p_page => 151, p_items => 'P151_ANEXO_ID,P151_INLINE', p_values => '999999999,N')) || '"'
+                    || ' data-url-abrir="' || apex_escape.html_attribute(apex_page.get_url(
+                           p_page => 151, p_items => 'P151_ANEXO_ID,P151_INLINE', p_values => '999999999,S')) || '"'
+                    || '><p class="ec-chat-carregando">Carregando o chat...</p></div>';
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
+        }
+    )
+)
