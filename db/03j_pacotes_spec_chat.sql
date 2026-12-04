@@ -72,6 +72,8 @@ as
     c_err_anexo          constant number := -20224;
     c_err_vazia          constant number := -20225;
 
+    c_job_expurgo        constant varchar2(30) := 'ECLOUD_CHAT_EXPURGO';
+
     ----------------------------------------------------------------------------
     -- Conversas
     ----------------------------------------------------------------------------
@@ -174,8 +176,8 @@ as
     -- p_conversa_id nulo: só presença, entrega, selo e lista (outras páginas
     -- e lista sem conversa aberta). p_desde_seq: maior SEQ que o navegador já
     -- tem (0 = carga inicial com as últimas C_PAGINA_MENSAGENS).
-    -- p_lista = 'N' omite a lista de conversas (rodada só do selo). Faz commit
-    -- (presença e marcas), porque cada chamada AJAX é uma transação.
+    -- p_lista = 'N' omite a lista de conversas (rodada só do selo). Não faz
+    -- commit: o APEX grava a presença e as marcas ao fim da chamada AJAX.
     function sincronizar(
         p_conversa_id in number   default null,
         p_desde_seq   in number   default 0,
@@ -204,6 +206,14 @@ as
     -- Iniciais para o avatar ("Giovana Simas" -> "GS", "Ana" -> "AN").
     function iniciais(p_nome in varchar2) return varchar2 deterministic;
 
+    -- Data e hora em ISO 8601 com fuso ("2026-12-03T13:50:00-03:00"), no fuso
+    -- da sessão; o JavaScript formata para a pessoa.
+    function iso(p_momento in timestamp with local time zone) return varchar2;
+
+    -- Texto para busca: minúsculas e sem acentos ("Fechamento" e "fechámento"
+    -- batem). Pública porque é usada dentro de SQL.
+    function normalizar(p_texto in varchar2) return varchar2 deterministic;
+
     ----------------------------------------------------------------------------
     -- Download e manutenção
     ----------------------------------------------------------------------------
@@ -216,7 +226,15 @@ as
 
     -- Job diário (DBMS_SCHEDULER, contexto de sistema): apaga anexos
     -- pendentes com mais de C_PENDENTE_HORAS e presenças com mais de 30
-    -- dias. p_escritorio_id limita a um escritório (testes). Faz commit.
-    procedure expurgar(p_escritorio_id in number default null);
+    -- dias. Só o job, o admin da plataforma ou um script (sem contexto).
+    -- p_escritorio_id limita a um escritório e p_commit => false deixa a
+    -- transação aberta (testes). Devolve quantos anexos apagou.
+    function expurgar(
+        p_escritorio_id in number  default null,
+        p_commit        in boolean default true) return number;
+
+    -- (Re)cria o job C_JOB_EXPURGO (diário, 3h). Rodar uma vez no deploy:
+    --   exec pkg_ecloud_chat.criar_jobs
+    procedure criar_jobs;
 end pkg_ecloud_chat;
 /

@@ -7,9 +7,9 @@ online, cargo) e a conversa à direita (bolhas, horário, checks e separador de
 data). Modelo e tempo real por polling AJAX aprovados pelo Daniel em
 03/12/2026.
 
-**Fase 1 (este documento):** modelo de dados, VPD, specs e testes. Os bodies
-(fase 2), a página APEXlang (fase 3) e o deploy (fase 4) seguem com aprovação
-a cada fase.
+**Fase 1:** modelo de dados, VPD, specs e testes (aprovada em 04/12/2026).
+**Fase 2:** body e testes (seção 9). A página APEXlang (fase 3) e o deploy
+(fase 4) seguem com aprovação a cada fase.
 
 * DDL: `db/01j_tabelas_chat.sql`; VPD: `db/02_vpd.sql` (`PKG_RTC_VPD.FN_CHAT`);
   spec: `db/03j_pacotes_spec_chat.sql` (`PKG_ECLOUD_CHAT`); teste:
@@ -208,10 +208,23 @@ Erros do chat: `-20220` sem permissão, `-20221` alteração não permitida,
 `-20222` limite, `-20223` participante inválido, `-20224` anexo recusado,
 `-20225` mensagem vazia ou grupo sem título.
 
-## 9. Próximas fases
+## 9. Fase 2: pacote e testes
 
-* **Fase 2:** `db/06j_pacotes_body_chat.sql`, job `ECLOUD_CHAT_EXPURGO`
-  (diário) e `db/testes/fase2_chat.sql` (sem HTTP; grava e apaga).
+* Body: `db/06j_pacotes_body_chat.sql` (`PKG_ECLOUD_CHAT`). Todas as rotinas
+  conferem a equipe (`EXIGIR_EQUIPE`: portal, link mágico, sem contexto e
+  admin da plataforma fora do próprio escritório recebem `-20220`) e passam
+  pelo VPD.
+* `SINCRONIZAR` não faz commit: o APEX grava presença e marcas ao fim da
+  chamada AJAX. `EXPURGAR` faz commit (job), com `p_commit => false` nos
+  testes.
+* Anexos: a extensão decide o MIME gravado; o MIME do navegador só é
+  conferido (aceita o padrão, variações conhecidas como `text/xml` e
+  `application/x-zip-compressed`, e o genérico `application/octet-stream`).
+* Job: `exec pkg_ecloud_chat.criar_jobs` cria `ECLOUD_CHAT_EXPURGO` (3h).
+* Teste: `db/testes/fase2_chat.sql` (sem commit; tudo desfeito no fim).
+
+## 10. Próximas fases
+
 * **Fase 3:** página 150 "Chat" em APEXlang (região própria com
   `shared-components/static-files/chat.js` e `chat.css` na paleta Ecloud),
   Ajax Callbacks `CHAT_SINCRONIZAR`, `CHAT_ENVIAR`, `CHAT_ANEXO`, entrada no

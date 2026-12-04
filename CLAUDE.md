@@ -53,7 +53,7 @@ db/        00_pre_requisitos.sql e 00b_acesso_proxy.sql (DBA), 01_tabelas.sql (+
            06_pacotes_body.sql (+ 06b_pacotes_body_rural.sql, 06c_pacotes_body_vitrine.sql,
            06d_pacotes_body_assinatura.sql, 06e_pacotes_body_verificacao.sql, 06f_pacotes_body_nfsen.sql,
            06g_pacotes_body_protocolo.sql, 06h_pacotes_body_cnpj.sql,
-           06i_pacotes_body_honorarios.sql), 07_primeiro_admin.sql,
+           06i_pacotes_body_honorarios.sql, 06j_pacotes_body_chat.sql), 07_primeiro_admin.sql,
            08_ords_aviso_stone.sql (webhooks Stone, Focus e honorários),
            instalar.sql, manutencao_limpar_schema_errado.sql (objetos instalados no schema errado), testes/
 apex/      fonte APEXlang 26.2 (fase 3): application.apx, shared-components/ (static-files/app.css com a
@@ -96,6 +96,7 @@ sql ECLOUD@base @testes/fase2_cnpj.sql        # consulta de CNPJ sem HTTP (exemp
 sql ECLOUD@base @testes/fase2_cnpj_integracao.sql 19131243000197  # BrasilAPI real
 sql ECLOUD@base @testes/fase2_honorarios.sql   # honorários sem HTTP (Pix, Asaas e Stone simulados; grava e apaga)
 sql ECLOUD@base @testes/fase2_honorarios_integracao.sql <USUARIO_ADMIN> <CLIENTE_ID>  # sandbox real Asaas/Stone
+sql ECLOUD@base @testes/fase2_chat.sql         # chat interno (conversas, checks, anexos, grupos; sem commit)
 node cloudflare/midia/worker.test.mjs          # Worker de mídia com R2 simulado
 sql ECLOUD@base @testes/fase2_integracao.sql   # HTTP real; precisa de APEX + credencial + RTC_CONFIG
 python3 tools/validar_contratos.py
@@ -193,6 +194,10 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   `FN_CHAT`: conversa só para quem está em `CHAT_CONVERSA.MEMBROS` (`:id:id:`, mantido pelo trigger composto de
   `CHAT_PARTICIPANTE`; as outras tabelas consultam a conversa, sem ciclo de políticas); nem admin lê conversa alheia.
   Ordem por `SEQ` por conversa (trigger trava a conversa), nunca por identidade. Na criação o criador entra primeiro;
-  sair do grupo é no contexto de sistema do escritório. Anexos em BLOB (10 MiB, 5 por mensagem).
+  sair do grupo é no contexto de sistema do escritório. Anexos em BLOB (10 MiB, 5 por mensagem). `SINCRONIZAR` não
+  faz commit (o APEX grava ao fim da chamada AJAX). `MEMBROS` é `VARCHAR2(4000 BYTE)`: com `MAX_STRING_SIZE = EXTENDED`
+  (ADB) coluna `4000 CHAR` vira LOB e `RETURNING` com trigger deu ORA-22275.
+* ADB: rode instalar e testes pelo serviço `_tp`; em `_high`/`_medium` a sessão pode parar em `resmgr:pq queued`
+  (os scripts desligam o paralelismo da própria sessão).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue
   `pkg_ecloud_ctx.definir_contexto_sistema` durante a migração (ver `01b_tabelas_rural.sql`).
