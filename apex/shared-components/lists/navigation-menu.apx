@@ -924,4 +924,28 @@ list navigation-menu (
         }
     )
 
+    entry ajuda (
+        label: Ajuda
+        icon {
+            imageIconCssClasses: fa-question-circle-o
+        }
+        layout {
+            sequence: 900
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                160
+            ]
+        }
+        link {
+            target: {
+                page: 160
+            }
+        }
+        comments {
+            comments: Documentação das funcionalidades (página 160). Sem autorização: equipe e portal veem; a página mostra o manual de cada um.
+        }
+    )
+
 )

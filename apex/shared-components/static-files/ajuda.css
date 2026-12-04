@@ -1,0 +1,292 @@
+/* Página 160 – Ajuda. Usa a paleta do app.css (variáveis --ec-*). */
+.ec-ajuda {
+    font-family: var(--ec-font);
+    color: var(--ec-ink);
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.ec-ajuda-topo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 28px;
+    margin-bottom: 20px;
+    border-radius: var(--ec-radius);
+    background: linear-gradient(135deg, var(--ec-brand-deep), var(--ec-brand) 60%, var(--ec-brand-light));
+    color: var(--ec-brand-contrast);
+    box-shadow: var(--ec-shadow);
+}
+.ec-ajuda-titulo {
+    margin: 0 0 4px;
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+.ec-ajuda-sub {
+    margin: 0;
+    opacity: .92;
+    max-width: 60ch;
+}
+.ec-ajuda-acoes {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: 0 1 420px;
+}
+.ec-ajuda-busca {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: var(--ec-radius-sm);
+    font: inherit;
+    color: var(--ec-ink);
+    background: #fff;
+}
+.ec-ajuda-busca:focus {
+    outline: 3px solid rgba(255, 255, 255, .55);
+}
+.ec-ajuda-imprimir {
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 255, 255, .6);
+    border-radius: var(--ec-radius-sm);
+    background: rgba(255, 255, 255, .14);
+    color: var(--ec-brand-contrast);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.ec-ajuda-imprimir:hover {
+    background: rgba(255, 255, 255, .26);
+}
+.ec-ajuda-corpo {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+.ec-ajuda-indice {
+    position: sticky;
+    top: 64px;
+    max-height: calc(100vh - 80px);
+    overflow: auto;
+    padding: 16px;
+    border: 1px solid var(--ec-line);
+    border-radius: var(--ec-radius);
+    background: #fff;
+}
+.ec-ajuda-indice-titulo {
+    margin: 0 0 8px;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ec-muted);
+}
+.ec-ajuda-indice ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.ec-ajuda-indice a {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--ec-ink-soft);
+    text-decoration: none;
+    font-size: .875rem;
+}
+.ec-ajuda-indice a:hover,
+.ec-ajuda-indice a.is-ativo {
+    background: var(--ec-brand-soft);
+    color: var(--ec-brand-deep);
+    font-weight: 600;
+}
+.ec-ajuda-indice li.is-oculto {
+    display: none;
+}
+.ec-ajuda-secao {
+    scroll-margin-top: 72px;
+    padding: 22px 26px;
+    margin-bottom: 16px;
+    border: 1px solid var(--ec-line);
+    border-radius: var(--ec-radius);
+    background: #fff;
+    box-shadow: var(--ec-shadow);
+    line-height: 1.6;
+}
+.ec-ajuda-secao h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+.ec-ajuda-secao h2 .fa {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--ec-brand-soft);
+    color: var(--ec-brand-strong);
+    font-size: 1rem;
+}
+.ec-ajuda-secao h3 {
+    margin: 18px 0 6px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ec-ink-soft);
+}
+.ec-ajuda-secao p,
+.ec-ajuda-secao ul,
+.ec-ajuda-secao ol {
+    margin: 0 0 10px;
+}
+.ec-ajuda-secao li {
+    margin-bottom: 4px;
+}
+.ec-ajuda-onde {
+    color: var(--ec-muted);
+    font-size: .875rem;
+}
+.ec-ajuda-ir {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: var(--ec-brand-soft);
+    color: var(--ec-brand-deep);
+    font-size: .75rem;
+    font-weight: 600;
+    text-decoration: none;
+    vertical-align: middle;
+}
+.ec-ajuda-ir::after {
+    content: " \2192";
+}
+.ec-ajuda-ir:hover {
+    background: var(--ec-brand);
+    color: var(--ec-brand-contrast);
+}
+.ec-ajuda-dica,
+.ec-ajuda-alerta {
+    padding: 10px 14px;
+    border-left: 4px solid var(--ec-brand);
+    border-radius: 0 var(--ec-radius-sm) var(--ec-radius-sm) 0;
+    background: var(--ec-brand-soft);
+}
+.ec-ajuda-alerta {
+    border-left-color: #e0a100;
+    background: #fff6dc;
+}
+.ec-ajuda-tag {
+    display: inline-block;
+    margin: 0 4px 4px 0;
+    padding: 1px 10px;
+    border: 1px solid var(--ec-line);
+    border-radius: 999px;
+    background: var(--ec-sand);
+    font-size: .8125rem;
+}
+.ec-ajuda-check {
+    color: #8a93a3;
+    font-weight: 700;
+    letter-spacing: -2px;
+}
+.ec-ajuda-check--lida {
+    color: var(--ec-brand-strong);
+}
+.ec-ajuda-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .9rem;
+}
+.ec-ajuda-tabela th,
+.ec-ajuda-tabela td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--ec-line);
+    text-align: left;
+    vertical-align: top;
+}
+.ec-ajuda-tabela th {
+    background: var(--ec-sand);
+    font-weight: 700;
+}
+.ec-ajuda-tabela td:first-child {
+    white-space: nowrap;
+    font-weight: 600;
+}
+.ec-ajuda details {
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border: 1px solid var(--ec-line);
+    border-radius: var(--ec-radius-sm);
+}
+.ec-ajuda summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.ec-ajuda details p {
+    margin: 8px 0 0;
+}
+.ec-ajuda-nada {
+    padding: 24px;
+    text-align: center;
+    color: var(--ec-muted);
+}
+.ec-ajuda mark {
+    background: #ffe58a;
+    color: inherit;
+    border-radius: 3px;
+}
+
+@media (max-width: 860px) {
+    .ec-ajuda-corpo {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ec-ajuda-indice {
+        position: static;
+        max-height: none;
+    }
+    .ec-ajuda-indice ol {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .ec-ajuda-acoes {
+        flex-basis: 100%;
+    }
+    .ec-ajuda-secao {
+        padding: 18px;
+    }
+}
+
+@media print {
+    .ec-ajuda-indice,
+    .ec-ajuda-acoes,
+    .ec-ajuda-ir {
+        display: none !important;
+    }
+    .ec-ajuda-corpo {
+        display: block;
+    }
+    .ec-ajuda-topo {
+        background: none;
+        color: var(--ec-ink);
+        box-shadow: none;
+        padding: 0;
+    }
+    .ec-ajuda-secao {
+        box-shadow: none;
+        break-inside: avoid-page;
+    }
+    .ec-ajuda details {
+        border: 0;
+        padding: 0;
+    }
+}

@@ -6,12 +6,12 @@ authorization usuario-cadastrado (
             ```plsql
             -- Usuário ativo de um escritório ativo. A pessoa do portal (perfil CLIENTE)
             -- só entra no painel (que a leva para Meus protocolos), nas páginas do
-            -- portal (130-132, 135, 136 Mensagens e 151 download de anexo do chat) e
-            -- em Trocar senha.
+            -- portal (130-132, 135, 136 Mensagens e 151 download de anexo do chat), em
+            -- Trocar senha e na Ajuda (160, que mostra só o manual do portal).
             return pkg_ecloud_ctx.usuario_id is not null
                and pkg_ecloud_ctx.escritorio_id is not null
                and (not pkg_ecloud_ctx.tem_perfil('CLIENTE')
-                    or :APP_PAGE_ID in (1, 113, 130, 131, 132, 135, 136, 151));
+                    or :APP_PAGE_ID in (1, 113, 130, 131, 132, 135, 136, 151, 160));
             ```
     }
     error {

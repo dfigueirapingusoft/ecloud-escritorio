@@ -67,6 +67,7 @@ docs/      01-arquitetura.md, 02-app-apex.md, 03-deploy.md, 04-escopo-agro.md (r
            11-consulta-cnpj.md (consulta automática de CNPJ na página 21 pela BrasilAPI),
            12-honorarios.md (escritório cobra honorários dos clientes: Pix estático, Stone, Asaas; páginas 140-146; BTG/C6 pendentes),
            13-chat-interno.md (chat da equipe: conversas, checks de leitura, anexos em BLOB, polling AJAX; página 150),
+           14-ajuda.md (página 160 Ajuda: manual das funcionalidades no menu, equipe e portal),
            contratos/ (OpenAPI, exemplos, lcdpr-leiaute-1.3.md, openapi-midia.json do Worker de mídia,
            openapi-stone.json = recorte da Pagar.me v5, openapi-zapi.json = recorte do send-text da Z-API,
            openapi-focus-nfsen.json = recorte dos 5 métodos da NFS-e Nacional da Focus NFe,
@@ -175,7 +176,7 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   `FN_ESCRITORIO` já nasce fechada; função de política nova precisa tratar `pkg_ecloud_ctx.is_portal`). Arquivos na pasta privada
   `protocolos/` do Worker de mídia, download só por link assinado (`POST /links`).
   Telas: 120-124 (escritório), 130-132 e 135 (portal), 133/134 públicas (link); a autorização
-  `usuario-cadastrado` só deixa o perfil CLIENTE nas páginas 1, 113, 130-132, 135, 136 e 151 (página nova
+  `usuario-cadastrado` só deixa o perfil CLIENTE nas páginas 1, 113, 130-132, 135, 136, 151 e 160 (página nova
   do portal entra nessa lista) e `equipe-escritorio` fecha o resto. Linha do tempo pronta do banco
   (`pkg_ecloud_protocolo.linha_do_tempo_html`); botões pela função `pode()`.
   Pacotes que trocam para o contexto de sistema (HTTP, fila) voltam com `pkg_ecloud_ctx.guardar`/
@@ -206,6 +207,9 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   `USUARIO` da equipe. Checks da CLIENTE pela marca mais adiantada do outro lado; não lidas pela do próprio lado (colega
   leu = lida para a equipe). Equipe vira participante ao abrir/ler/enviar. Excluir conversa = para todos (grupo: admin do
   grupo; direta: os dois; cliente: perfil ADMINISTRADOR), no contexto de sistema.
+* Ajuda (`docs/14-ajuda.md`): página 160, item **Ajuda** do menu (equipe e portal), HTML estático em duas regiões
+  (`equipe-escritorio` e `cliente-portal`) com `ajuda.css`/`ajuda.js`. Funcionalidade nova ou alterada = atualizar o
+  texto da página 160 no mesmo PR.
 * ADB: rode instalar e testes pelo serviço `_tp`; em `_high`/`_medium` a sessão pode parar em `resmgr:pq queued`
   (os scripts desligam o paralelismo da própria sessão).
 * Módulo A (produtor rural): DDL em tabela com VPD que valida linhas dá ORA-28133; ligue

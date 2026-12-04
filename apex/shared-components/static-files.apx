@@ -24,6 +24,16 @@ file "icons/app-icon-512.png" (
 )
 
 
+file "ajuda.css" (
+    mimeType: text/css
+    charSet: utf-8
+)
+
+file "ajuda.js" (
+    mimeType: text/javascript
+    charSet: utf-8
+)
+
 file "anuncios.js" (
     mimeType: text/javascript
     charSet: utf-8
