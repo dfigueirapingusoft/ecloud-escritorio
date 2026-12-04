@@ -779,6 +779,33 @@ list navigation-menu (
         }
     )
 
+    entry mensagens (
+        label: Mensagens
+        icon {
+            imageIconCssClasses: fa-comments-o
+        }
+        layout {
+            sequence: 6
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                136
+            ]
+        }
+        link {
+            target: {
+                page: 136
+            }
+        }
+        security {
+            authorizationScheme: @cliente-portal
+        }
+        comments {
+            comments: Conversa do cliente com o escritório (portal). O selo de não lidas vem do chat-selo.js.
+        }
+    )
+
     entry assuntos-protocolo (
         label: Assuntos do protocolo
         icon {

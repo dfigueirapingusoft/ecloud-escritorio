@@ -1,26 +1,27 @@
 /*
- * Ecloud - selo de mensagens não lidas do chat interno (docs/13-chat-interno.md).
+ * Ecloud - selo de mensagens não lidas do chat (docs/13-chat-interno.md).
  *
  * Carregado em todas as páginas (application.apx). Só faz polling quando a
- * página global desenha o marcador #ecChatSelo (equipe do escritório, fora da
- * página do chat): a cada 20 s chama CHAT_SINCRONIZAR sem conversa e sem lista,
+ * página global desenha o marcador #ecChatSelo (equipe do escritório ou pessoa
+ * do portal, fora das páginas do chat 150 e 136): a cada 20 s chama CHAT_SINCRONIZAR sem conversa e sem lista,
  * o que registra a presença, marca as mensagens como entregues e devolve o
  * total de não lidas. Com a aba oculta o polling para; ao voltar, roda na hora.
  *
- * window.ecChatSelo.atualizar(n) também é usado pelo chat.js na página 150.
+ * window.ecChatSelo.atualizar(n) também é usado pelo chat.js nas páginas 150 e 136.
  */
 (function () {
     "use strict";
 
     var tituloOriginal = null;
 
-    // Link do menu lateral para a página do chat (alias CHAT ou página 150).
+    // Link do menu lateral para o chat: "Chat" da equipe (alias CHAT, página 150)
+    // ou "Mensagens" do portal (alias MENSAGENS, página 136).
     function linksDoChat() {
         var todos = document.querySelectorAll(".t-TreeNav a[href], .t-NavigationBar a[href], .a-TreeView a[href]");
         var achados = [];
         for (var i = 0; i < todos.length; i++) {
             var h = todos[i].getAttribute("href") || "";
-            if (/\/chat(\?|$|#)|:CHAT:|:150:/i.test(h)) {
+            if (/\/(chat|mensagens)(\?|$|#)|:(CHAT|MENSAGENS):|:(150|136):/i.test(h)) {
                 achados.push(todos[i]);
             }
         }

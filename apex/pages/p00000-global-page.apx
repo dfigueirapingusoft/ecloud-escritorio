@@ -45,8 +45,9 @@ page 0 (
             plsqlFunctionBody:
                 ```plsql
                 -- Marcador do polling de fundo do chat (chat-selo.js): a cada 20 s
-                -- pergunta as não lidas (selo no menu) e marca as mensagens como
-                -- entregues. Só para a equipe; a página do chat (150) faz o próprio polling.
+                -- pergunta as não lidas (selo no menu "Chat" da equipe ou "Mensagens" do
+                -- portal) e marca as mensagens como entregues. As páginas do chat (150 e
+                -- 136) fazem o próprio polling.
                 return '<span id="ecChatSelo" hidden data-poll="'
                        || pkg_ecloud_chat.c_poll_fundo_ms || '"></span>';
                 ```
@@ -60,7 +61,7 @@ page 0 (
             templateOptions: #DEFAULT#
         }
         security {
-            authorizationScheme: @equipe-escritorio
+            authorizationScheme: @chat
         }
         serverSideCondition {
             type: currentPageNotInList
@@ -71,6 +72,7 @@ page 0 (
                 113
                 133
                 134
+                136
                 150
                 151
                 9999

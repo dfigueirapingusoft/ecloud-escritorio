@@ -1,12 +1,14 @@
 /*
- * Ecloud - chat interno da equipe (página 150; docs/13-chat-interno.md).
+ * Ecloud - chat do escritório (docs/13-chat-interno.md): página 150 (equipe:
+ * conversas internas e dos clientes) e página 136 (portal do cliente:
+ * data-modo="portal", só a conversa do próprio cliente, sem lista).
  *
  * Desenha a lista de conversas e a conversa aberta dentro de #ecChat e fala com
  * o banco só pelos Ajax Callbacks da aplicação:
  *   CHAT_SINCRONIZAR  polling a cada 3 s (presença, entregue, lida, novas mensagens)
  *   CHAT_ENVIAR       envio (texto em p_clob_01, anexos em f01, x02 = UUID)
  *   CHAT_ANEXO        upload do anexo em base64 (p_clob_01) antes do envio
- *   CHAT_ACAO         conversas, grupos, edição, exclusão, mensagens antigas
+ *   CHAT_ACAO         conversas, grupos, clientes, edição, exclusão, mensagens antigas
  *
  * Todo texto vindo do banco entra com textContent (nunca innerHTML); links
  * http/https viram <a> montados nó a nó. Os únicos innerHTML são ícones SVG fixos.
@@ -107,6 +109,22 @@ window.ecChat = (function () {
 
     function normalizar(t) {
         return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    }
+
+    // Iniciais do nome ("Escritório Chat A" -> "EA"), como PKG_ECLOUD_CHAT.INICIAIS.
+    function iniciaisDe(nome) {
+        var partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
+        if (!partes.length) {
+            return "?";
+        }
+        if (partes.length === 1) {
+            return partes[0].slice(0, 2).toUpperCase();
+        }
+        return (partes[0].charAt(0) + partes[partes.length - 1].charAt(0)).toUpperCase();
+    }
+
+    function portal() {
+        return C.modo === "portal";
     }
 
     function agora() {
@@ -266,7 +284,7 @@ window.ecChat = (function () {
             }
         });
         el.filtros = h("div", { cls: "ec-chat-filtros", role: "tablist", "aria-label": "Filtrar conversas" },
-            [["TODAS", "Todas"], ["NAO_LIDAS", "Não lidas"], ["GRUPOS", "Grupos"]].map(function (f) {
+            [["TODAS", "Todas"], ["NAO_LIDAS", "Não lidas"], ["GRUPOS", "Grupos"], ["CLIENTES", "Clientes"]].map(function (f) {
                 return h("button", {
                     type: "button",
                     role: "tab",
@@ -391,6 +409,9 @@ window.ecChat = (function () {
             if (S.filtro === "GRUPOS" && c.tipo !== "GRUPO") {
                 return false;
             }
+            if (S.filtro === "CLIENTES" && c.tipo !== "CLIENTE") {
+                return false;
+            }
             if (b) {
                 var alvo = normalizar((c.titulo || "") + " " + (c.cargo || "") + " " + ((c.ultima && c.ultima.texto) || ""));
                 return alvo.indexOf(b) >= 0;
@@ -411,7 +432,7 @@ window.ecChat = (function () {
         if (u.tipo === "SISTEMA") {
             return t;
         }
-        if (c.tipo === "GRUPO" || u.autor === "Você") {
+        if (c.tipo === "GRUPO" || c.tipo === "CLIENTE" || u.autor === "Você") {
             return (u.autor || "") + ": " + t;
         }
         return t;
@@ -446,7 +467,7 @@ window.ecChat = (function () {
                     "aria-current": ativo ? "true" : null,
                     onclick: function () { abrir(c.id); }
                 }, [
-                    avatar(c.iniciais, c.usuarioId || c.id, c.online, c.tipo === "GRUPO"),
+                    avatar(c.iniciais, c.usuarioId || c.clienteId || c.id, c.online, c.tipo === "GRUPO"),
                     h("span", { cls: "ec-chat-item-corpo" }, [
                         h("span", { cls: "ec-chat-item-linha" }, [
                             h("span", { cls: "ec-chat-item-nome", text: c.titulo }),
@@ -506,6 +527,9 @@ window.ecChat = (function () {
     }
 
     function fechar() {
+        if (portal()) {
+            return;   // o portal tem uma conversa só
+        }
         descartarAnexos();
         cancelarEdicao();
         S.atual = null;
@@ -524,7 +548,11 @@ window.ecChat = (function () {
             return;
         }
         var sub;
-        if (c.tipo === "GRUPO") {
+        if (portal()) {
+            sub = "Equipe do escritório";
+        } else if (c.tipo === "CLIENTE") {
+            sub = c.online === "S" ? "Cliente · online" : "Cliente";
+        } else if (c.tipo === "GRUPO") {
             var nomes = S.participantes.map(function (p) { return p.nome.split(" ")[0]; });
             sub = nomes.length ? "Você, " + nomes.slice(0, 5).join(", ") + (nomes.length > 5 ? " e mais " + (nomes.length - 5) : "") : (c.cargo || "");
         } else {
@@ -532,7 +560,8 @@ window.ecChat = (function () {
             var online = outro ? outro.online : c.online;
             sub = online === "S" ? "Online" : (c.cargo || "Offline");
         }
-        var online2 = c.tipo === "GRUPO" ? null : (S.participantes[0] || c).online;
+        var online2 = c.tipo === "GRUPO" || portal() ? null
+            : (c.tipo === "CLIENTE" ? c.online : (S.participantes[0] || c).online);
         var chave = JSON.stringify([c.id, c.titulo, c.tipo, c.iniciais, sub, online2]);
         if (chave === S.chaveCabecalho) {
             return;
@@ -540,10 +569,10 @@ window.ecChat = (function () {
         S.chaveCabecalho = chave;
         el.cabecalho.textContent = "";
         el.cabecalho.appendChild(botaoIcone("fa-arrow-left", "Voltar para as conversas", fechar, "ec-chat-voltar"));
-        el.cabecalho.appendChild(avatar(c.iniciais, c.usuarioId || c.id, online2, c.tipo === "GRUPO"));
+        el.cabecalho.appendChild(avatar(c.iniciais, c.usuarioId || c.clienteId || c.id, online2, c.tipo === "GRUPO"));
         el.cabecalho.appendChild(h("div", { cls: "ec-chat-cabecalho-texto" }, [
             h("h3", { cls: "ec-chat-cabecalho-nome", text: c.titulo || "Conversa" }),
-            h("span", { cls: "ec-chat-cabecalho-sub" + (sub === "Online" ? " is-online" : ""), text: sub })
+            h("span", { cls: "ec-chat-cabecalho-sub" + (/online$/i.test(sub) ? " is-online" : ""), text: sub })
         ]));
         el.cabecalho.appendChild(botaoIcone("fa-ellipsis-v", "Mais opções", function (e) {
             e.stopPropagation();
@@ -619,7 +648,7 @@ window.ecChat = (function () {
         }
         var meu = m.meu === "S";
         var bolha = h("div", { cls: "ec-chat-bolha" });
-        if (!meu && S.atual && S.atual.tipo === "GRUPO") {
+        if (!meu && S.atual && (S.atual.tipo === "GRUPO" || S.atual.tipo === "CLIENTE")) {
             var autor = h("span", { cls: "ec-chat-autor", text: m.autor || "" });
             autor.style.color = corDe(m.autorId);
             bolha.appendChild(autor);
@@ -833,6 +862,11 @@ window.ecChat = (function () {
                     }
                 }
                 desenharLista();
+            }
+            // portal: sem lista; o título é o nome do escritório
+            if (r.titulo && S.atual && S.atual.id === conv && S.atual.titulo !== r.titulo) {
+                S.atual.titulo = r.titulo;
+                S.atual.iniciais = iniciaisDe(r.titulo);
             }
             if (conv && S.atual && S.atual.id === conv && r.mensagens) {
                 var res = aplicarMensagens(r.mensagens);
@@ -1184,18 +1218,25 @@ window.ecChat = (function () {
         }
         var grupo = c.tipo === "GRUPO";
         var admin = c.papel === "ADMIN";
+        // Excluir para todos: grupo pelo admin do grupo, direta pelas duas
+        // pessoas, cliente só pelo perfil Administrador (o pacote confere de novo)
+        var podeExcluir = !portal() && ((grupo && admin) || c.tipo === "DIRETA" || (c.tipo === "CLIENTE" && C.admin));
         menu(ancora, [
-            { icone: "fa-thumb-tack", texto: c.fixada === "S" ? "Desafixar conversa" : "Fixar conversa", acao: function () { preferencia(c, c.fixada === "S" ? "N" : "S", null); } },
+            portal() ? null : { icone: "fa-thumb-tack", texto: c.fixada === "S" ? "Desafixar conversa" : "Fixar conversa", acao: function () { preferencia(c, c.fixada === "S" ? "N" : "S", null); } },
             { icone: c.silenciada === "S" ? "fa-bell-o" : "fa-bell-slash-o", texto: c.silenciada === "S" ? "Ativar avisos" : "Silenciar conversa", acao: function () { preferencia(c, null, c.silenciada === "S" ? "N" : "S"); } },
-            grupo ? { icone: "fa-users", texto: "Participantes", acao: abrirParticipantes } : null,
+            grupo || (c.tipo === "CLIENTE" && !portal()) ? { icone: "fa-users", texto: "Participantes", acao: abrirParticipantes } : null,
             grupo && admin ? { icone: "fa-pencil", texto: "Renomear grupo", acao: abrirRenomear } : null,
             grupo && admin ? { icone: "fa-user-plus", texto: "Adicionar pessoas", acao: abrirAdicionar } : null,
-            grupo ? { icone: "fa-sign-out", texto: "Sair do grupo", perigo: true, acao: sairDoGrupo } : null
+            grupo ? { icone: "fa-sign-out", texto: "Sair do grupo", perigo: true, acao: sairDoGrupo } : null,
+            podeExcluir ? { icone: "fa-trash-o", texto: "Excluir conversa", perigo: true, acao: excluirConversa } : null
         ]);
     }
 
     function preferencia(c, fixada, silenciada) {
         acao("PREFERENCIAS", { x02: c.id, x03: fixada || "", x04: silenciada || "" }).then(function () {
+            if (portal() && silenciada) {
+                c.silenciada = silenciada;   // o portal não recebe a lista com a preferência
+            }
             sincronizar(false);
         });
     }
@@ -1302,6 +1343,54 @@ window.ecChat = (function () {
         };
     }
 
+    // Clientes do escritório para "Nova conversa > Cliente". Cliente sem
+    // ninguém no portal aparece desabilitado, com a explicação.
+    function seletorClientes(escolher) {
+        var busca = h("input", { type: "search", cls: "ec-chat-busca ec-chat-busca-pessoas", placeholder: "Buscar por nome ou CNPJ", "aria-label": "Buscar cliente" });
+        var lista = h("ul", { cls: "ec-chat-pessoas" });
+        var timer = null;
+        function carregar() {
+            acao("CLIENTES", { x02: busca.value }, true).then(function (r) {
+                lista.textContent = "";
+                var clientes = r.clientes || [];
+                if (!clientes.length) {
+                    lista.appendChild(h("li", { cls: "ec-chat-lista-vazia", text: "Nenhum cliente ativo encontrado." }));
+                }
+                clientes.forEach(function (cl) {
+                    var semPortal = !(cl.pessoas > 0);
+                    var previa = semPortal ? "Sem ninguém com acesso ao portal"
+                        : (cl.pessoas === 1 ? "1 pessoa no portal" : cl.pessoas + " pessoas no portal")
+                          + (cl.conversaId ? " · conversa aberta" : "") + (cl.online === "S" ? " · online" : "");
+                    lista.appendChild(h("li", null, [h("button", {
+                        type: "button",
+                        cls: "ec-chat-pessoa" + (semPortal ? " is-desabilitada" : ""),
+                        "aria-disabled": semPortal ? "true" : null,
+                        title: semPortal ? "Cadastre uma pessoa deste cliente com o perfil Cliente para conversar pelo portal." : null,
+                        onclick: function () {
+                            if (semPortal) {
+                                erro("Este cliente ainda não tem ninguém com acesso ao portal. Cadastre uma pessoa do cliente (perfil Cliente) para conversar.");
+                                return;
+                            }
+                            escolher(cl);
+                        }
+                    }, [
+                        avatar(cl.iniciais, cl.clienteId, cl.online, false),
+                        h("span", { cls: "ec-chat-item-corpo" }, [
+                            h("span", { cls: "ec-chat-item-nome", text: cl.nome }),
+                            h("span", { cls: "ec-chat-item-previa", text: previa })
+                        ])
+                    ])]));
+                });
+            });
+        }
+        busca.addEventListener("input", function () {
+            clearTimeout(timer);
+            timer = setTimeout(carregar, 250);
+        });
+        carregar();
+        return h("div", { cls: "ec-chat-seletor" }, [busca, lista]);
+    }
+
     function abrirNovaConversa() {
         var titulo = h("input", { type: "text", cls: "ec-chat-campo", maxlength: String(C.maxTitulo), placeholder: "Nome do grupo", "aria-label": "Nome do grupo" });
         var fechar = null;
@@ -1315,28 +1404,32 @@ window.ecChat = (function () {
         });
         var grupo = seletorPessoas({ varios: true });
         var painelDireta = h("div", null, [direta.no]);
+        var painelCliente = h("div", { hidden: true }, [seletorClientes(function (cl) {
+            acao("ABRIR_CLIENTE", { x02: cl.clienteId }).then(function (r) {
+                fechar();
+                abrir(r.conversaId);
+            });
+        })]);
         var painelGrupo = h("div", { hidden: true }, [titulo, grupo.no]);
+        var paineis = [["Conversa", painelDireta], ["Cliente", painelCliente], ["Novo grupo", painelGrupo]];
         var botoes = [];
-        var abas = h("div", { cls: "ec-chat-filtros ec-chat-abas", role: "tablist" }, [
-            ["Conversa", painelDireta],
-            ["Novo grupo", painelGrupo]
-        ].map(function (a, i) {
+        var abas = h("div", { cls: "ec-chat-filtros ec-chat-abas", role: "tablist" }, paineis.map(function (a, i) {
             return h("button", {
                 type: "button",
                 role: "tab",
                 cls: "ec-chat-filtro",
                 "aria-selected": i === 0 ? "true" : "false",
                 onclick: function (e) {
-                    painelDireta.hidden = i !== 0;
-                    painelGrupo.hidden = i !== 1;
+                    paineis.forEach(function (p, j) { p[1].hidden = i !== j; });
                     e.currentTarget.parentNode.querySelectorAll("button").forEach(function (b, j) {
                         b.setAttribute("aria-selected", i === j ? "true" : "false");
                     });
-                    corpo.parentNode.parentNode.querySelector(".ec-chat-dialogo-botoes").hidden = i === 0;
+                    // só "Novo grupo" tem botão (Criar grupo); os outros abrem no clique
+                    corpo.parentNode.parentNode.querySelector(".ec-chat-dialogo-botoes").hidden = a[1] !== painelGrupo;
                 }
             }, [a[0]]);
         }));
-        var corpo = h("div", null, [abas, painelDireta, painelGrupo]);
+        var corpo = h("div", null, [abas, painelDireta, painelCliente, painelGrupo]);
         botoes.push({
             texto: "Criar grupo",
             principal: true,
@@ -1363,13 +1456,13 @@ window.ecChat = (function () {
 
     function abrirParticipantes() {
         var c = S.atual;
-        var admin = c.papel === "ADMIN";
+        var admin = c.tipo === "GRUPO" && c.papel === "ADMIN";
         var lista = h("ul", { cls: "ec-chat-pessoas" }, [
             h("li", null, [h("div", { cls: "ec-chat-pessoa is-estatica" }, [
                 h("span", { cls: "ec-chat-avatar ec-chat-avatar-voce", text: "Eu" }),
                 h("span", { cls: "ec-chat-item-corpo" }, [
                     h("span", { cls: "ec-chat-item-nome", text: "Você" }),
-                    h("span", { cls: "ec-chat-item-previa", text: admin ? "Administrador do grupo" : "Membro" })
+                    h("span", { cls: "ec-chat-item-previa", text: c.tipo === "CLIENTE" ? "Equipe do escritório" : (admin ? "Administrador do grupo" : "Membro") })
                 ])
             ])])
         ].concat(S.participantes.map(function (p) {
@@ -1447,6 +1540,22 @@ window.ecChat = (function () {
         ]);
     }
 
+    function excluirConversa() {
+        var c = S.atual;
+        var nome = c.tipo === "GRUPO" ? "o grupo \"" + (c.titulo || "") + "\""
+            : (c.tipo === "CLIENTE" ? "a conversa com " + (c.titulo || "o cliente") : "a conversa com " + (c.titulo || "esta pessoa"));
+        apex.message.confirm("Excluir " + nome + " para todos? As mensagens e os anexos somem para todo mundo"
+            + (c.tipo === "CLIENTE" ? ", inclusive para o cliente" : "") + ", e não dá para desfazer.", function (ok) {
+            if (ok) {
+                acao("EXCLUIR", { x02: c.id }).then(function () {
+                    S.conversas = S.conversas.filter(function (x) { return x.id !== c.id; });
+                    fechar();
+                    sincronizar(false);
+                });
+            }
+        });
+    }
+
     function sairDoGrupo() {
         var c = S.atual;
         apex.message.confirm("Sair do grupo \"" + (c.titulo || "") + "\"? Você deixa de ver as mensagens.", function (ok) {
@@ -1477,9 +1586,12 @@ window.ecChat = (function () {
             editarMinutos: parseInt(d.editarMinutos, 10) || 15,
             extensoes: (d.extensoes || "").toLowerCase().split(/[,\s]+/).filter(Boolean),
             urlBaixar: d.urlBaixar || "",
-            urlAbrir: d.urlAbrir || ""
+            urlAbrir: d.urlAbrir || "",
+            modo: d.modo === "portal" ? "portal" : "equipe",
+            admin: d.admin === "S"
         };
         montar();
+        raiz.classList.toggle("ec-chat--portal", portal());
         document.addEventListener("visibilitychange", function () {
             if (document.visibilityState === "visible") {
                 sincronizar(false);
@@ -1487,6 +1599,16 @@ window.ecChat = (function () {
                 clearTimeout(S.timer);
             }
         });
+        if (portal()) {
+            // portal: abre (ou cria) a conversa do próprio cliente
+            acao("MINHA_CONVERSA", {}, true).then(function (r) {
+                S.atual = { id: r.conversaId, tipo: "CLIENTE", titulo: "", silenciada: "N" };
+                abrir(r.conversaId);
+            }, function (e) {
+                el.vazio.querySelector("p").textContent = e.msg;
+            });
+            return;
+        }
         var m = /conversa=(\d+)/.exec(location.hash);
         if (m) {
             abrir(m[1]);
