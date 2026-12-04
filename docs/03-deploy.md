@@ -73,6 +73,8 @@ exec pkg_ecloud_assinatura.criar_jobs
 exec pkg_rtc_config.definir('HONORARIO_AVISO_BASE_URL', 'https://<host>/ords/<alias do schema>')
 commit;
 exec pkg_honorario.criar_jobs
+-- Chat interno (docs/13): limpeza diária às 3h dos anexos não usados e presenças antigas
+exec pkg_ecloud_chat.criar_jobs
 ```
 
 ## 5. Pelo proxy: importar o app (equivalente ao script da skill apexlang-deploy)

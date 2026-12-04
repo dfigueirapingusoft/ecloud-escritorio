@@ -2260,3 +2260,6 @@ end pkg_rtc_danfse;
 
 -- Cobrança de honorários do escritório aos clientes (Pix estático, Stone, Asaas)
 @@06i_pacotes_body_honorarios.sql
+
+-- Chat interno da equipe (conversas, leitura, anexos em BLOB, polling AJAX)
+@@06j_pacotes_body_chat.sql
