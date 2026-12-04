@@ -133,6 +133,8 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
 * Função privada de pacote não pode ser usada dentro de SQL (PLS-00231): torne-a
   pública (ex.: `PKG_ECLOUD_UTIL`) ou calcule antes em variável.
 * `SQLERRM` também não entra em SQL (ORA-00904): guarde em variável antes do `UPDATE`/`INSERT`.
+  Método de coleção (`l.count`) idem (ORA-00984). Não dê a função de pacote nome de palavra reservada do
+  23ai/26ai (ex.: `ONLINE`): chamada em SQL dá ORA-01747.
 * Teste de erro com `EXECUTE IMMEDIATE`: use bloco PL/SQL (`declare x ...; begin x := f(...); end;`); um `SELECT`
   sem `INTO` só é analisado e não chama a função. `APEX_ESCAPE.HTML` também escapa `/` (`&#x2F;`).
 * `APEX_CREDENTIAL` é de direitos do invocador: rode como o schema da aplicação, não como SYS.

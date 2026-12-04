@@ -159,7 +159,8 @@ as
     procedure registrar_presenca;
 
     -- 'S' se o usuário deu sinal há menos de C_ONLINE_SEGUNDOS.
-    function online(p_usuario_id in number) return varchar2;
+    -- (Não se chama ONLINE: no 23ai/26ai é palavra reservada e quebra o SQL, ORA-01747.)
+    function esta_online(p_usuario_id in number) return varchar2;
 
     -- Total de mensagens não lidas de quem está conectado (selo do menu).
     -- Conversas silenciadas não entram.
