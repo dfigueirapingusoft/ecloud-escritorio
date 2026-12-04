@@ -15,6 +15,10 @@
 --------------------------------------------------------------------------------
 set verify off
 set serveroutput on
+-- ADB: sem paralelismo nesta sessão (nos serviços _high/_medium a sessão pode
+-- ficar parada em "resmgr:pq queued"; o ideal é o serviço _tp).
+alter session disable parallel query;
+alter session disable parallel dml;
 define host_calc = '&1'
 
 declare

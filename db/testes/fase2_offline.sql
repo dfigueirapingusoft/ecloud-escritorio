@@ -10,6 +10,10 @@
 -- Esperado: todas as linhas "OK" e "fase2_offline: SUCESSO".
 --------------------------------------------------------------------------------
 set serveroutput on size unlimited
+-- ADB: sem paralelismo nesta sessão (nos serviços _high/_medium a sessão pode
+-- ficar parada em "resmgr:pq queued"; o ideal é o serviço _tp).
+alter session disable parallel query;
+alter session disable parallel dml;
 set define off
 -- separador decimal vírgula de propósito: a leitura não pode depender de NLS
 alter session set nls_numeric_characters = ',.';
