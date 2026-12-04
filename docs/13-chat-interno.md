@@ -272,9 +272,44 @@ comum, como o protocolo).
 | Participante da conversa do cliente é sempre `MEMBRO` (não há administrador) | trigger do participante |
 | `CHAT_MENSAGEM.AUTOR_NOME`: nome de quem escreveu, gravado na inclusão, porque o portal não lê `USUARIO` da equipe | trigger `chat_mensagem_bi` |
 
+| `CHAT_PARTICIPANTE.LADO` (`EQUIPE`/`CLIENTE`), gravado pelo trigger a partir do perfil e fixo depois; o portal não lê `USUARIO` da equipe, então o lado fica na linha | trigger `chat_participante_biud` |
+
 Checks na conversa do cliente: são dois lados. A mensagem da equipe fica
 entregue/lida quando alguém do cliente recebeu/leu; a do cliente, quando
-alguém da equipe recebeu/leu.
+alguém da equipe recebeu/leu (no `SINCRONIZAR`, a marca mais adiantada de
+quem está do outro lado).
+
+Não lidas na conversa do cliente (caixa comum): contam a partir da leitura
+mais adiantada do **próprio lado**. Se um colega da equipe leu, a conversa
+deixa de aparecer como não lida para a equipe toda; aparece para todos mesmo
+antes de a pessoa entrar como participante.
+
+Como cada um entra:
+
+* **Equipe**: `ABRIR_CLIENTE(cliente)` cria a conversa (se não existe) e põe
+  quem abriu e as pessoas ativas do portal do cliente como participantes.
+  Recusa (`-20223`) cliente inativo ou sem ninguém ativo no portal. Quem só
+  abre, lê, envia ou anexa numa conversa de cliente que já existe também vira
+  participante (`GARANTIR_PARTICIPANTE`, interno do pacote).
+* **Portal**: `MINHA_CONVERSA` devolve a conversa do próprio cliente, criando
+  se ainda não existe. O `SINCRONIZAR` do portal nunca traz a lista de
+  conversas; com a conversa aberta traz `titulo` (nome do escritório) e
+  `participantes` vazio.
+* `CLIENTES_JSON` (equipe, "Nova conversa > Cliente"): clientes ativos do
+  escritório com `pessoas` no portal (0 = a tela mostra desabilitado e
+  explica), `conversaId` quando já existe e `online`. Busca por razão social,
+  nome fantasia e CNPJ.
+* `MENSAGENS_JSON` traz `autor` de `AUTOR_NOME` e `lado` de cada mensagem.
+  `CONVERSAS_JSON` traz as conversas `CLIENTE` com `titulo` = razão social,
+  `cargo` = "Cliente", `clienteId` e `online` (alguém do cliente deu sinal);
+  filtro `CLIENTES`.
+
+Excluir conversa para todos (`EXCLUIR_CONVERSA`, decisão do Daniel em
+04/12/2026): mensagens, anexos e participantes somem e não voltam. Grupo:
+administrador do grupo. Direta: qualquer uma das duas pessoas. Cliente: só o
+perfil `ADMINISTRADOR` do escritório. O portal não exclui. A exclusão roda no
+contexto de sistema do escritório (os triggers só deixam o sistema apagar) e
+volta ao contexto de quem pediu.
 
 Fases:
 
@@ -282,10 +317,13 @@ Fases:
    cliente"). A spec ganhou `ABRIR_CLIENTE`, `MINHA_CONVERSA`,
    `CLIENTES_JSON` e o filtro `C_FILTRO_CLIENTES`. No body ficam só stubs
    que respondem `-20221` até a fase 2, para o pacote continuar compilando.
-2. Pacote: portal nas rotinas de mensagem, participação automática da
-   equipe, checks por lado, lista com o nome do cliente, testes em
-   `fase2_chat.sql`.
-3. Telas: filtro **Clientes** e "Nova conversa > Cliente" na página 150;
+2. **Pacote e testes** (`fase2_chat.sql`, seções "Conversa com cliente" e
+   "Excluir conversa para todos"; `fase1_vpd.sql` confere o `LADO`): portal
+   nas rotinas de mensagem, participação automática da equipe, checks e não
+   lidas por lado, lista com o nome do cliente, `CLIENTES_JSON`,
+   `ABRIR_CLIENTE`, `MINHA_CONVERSA` e `EXCLUIR_CONVERSA`.
+3. Telas: filtro **Clientes**, "Nova conversa > Cliente" e "Excluir
+   conversa" na página 150;
    página 136 **Mensagens** no portal (entra na lista da autorização
    `usuario-cadastrado`), com o selo no menu do portal.
 4. Deploy, com pedido e ambiente informados.

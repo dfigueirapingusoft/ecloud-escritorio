@@ -1,17 +1,25 @@
 --------------------------------------------------------------------------------
 -- 06j_pacotes_body_chat.sql
--- Body do chat interno da equipe (spec em 03j_pacotes_spec_chat.sql). Chamado
--- por 06_pacotes_body.sql. Regras em docs/13-chat-interno.md; tabelas e
--- triggers em 01j_tabelas_chat.sql.
+-- Body do chat do escritório (spec em 03j_pacotes_spec_chat.sql): conversas
+-- internas da equipe e a conversa de cada cliente com o escritório (tipo
+-- CLIENTE). Chamado por 06_pacotes_body.sql. Regras em
+-- docs/13-chat-interno.md (cliente: seção 12); tabelas e triggers em
+-- 01j_tabelas_chat.sql.
 --
 -- Regras:
 --   * Tudo passa pelo VPD (PKG_RTC_VPD.FN_CHAT): o pacote nunca lê conversa
---     de quem não participa, nem quando quem chama é o administrador.
---   * Portal do cliente, link mágico e admin da plataforma fora do próprio
---     escritório recebem -20220 (EXIGIR_EQUIPE).
---   * Só SAIR_GRUPO e EXPURGAR trocam por um instante para o contexto de
---     sistema do escritório, e voltam com pkg_ecloud_ctx.guardar/restaurar
---     (também em erro).
+--     interna de quem não participa, nem quando quem chama é o administrador.
+--   * EXIGIR_EQUIPE: só a equipe (grupos, diretas, listas, abrir cliente,
+--     excluir). EXIGIR_PESSOA: equipe ou pessoa do portal (mensagens,
+--     leitura, presença, sincronização, download). Link mágico e admin da
+--     plataforma fora do próprio escritório recebem -20220.
+--   * Conversa CLIENTE: a equipe entra como participante na primeira vez que
+--     abre, lê, envia ou anexa (GARANTIR_PARTICIPANTE); checks e não lidas
+--     são por lado (CHAT_PARTICIPANTE.LADO): vale a marca mais adiantada do
+--     outro lado (checks) ou do próprio lado (não lidas, caixa comum).
+--   * Só SAIR_GRUPO, EXCLUIR_CONVERSA e EXPURGAR trocam por um instante para
+--     o contexto de sistema do escritório, e voltam com
+--     pkg_ecloud_ctx.guardar/restaurar (também em erro).
 --   * Sem HTTP: nada vai para RTC_CHAMADA_LOG.
 --   * JSON montado com JSON_OBJECT/JSON_ARRAYAGG e JSON_OBJECT_T.
 --   * Pré-requisito: EXECUTE em DBMS_CRYPTO (SHA-256 dos anexos), o mesmo
@@ -25,6 +33,9 @@ create or replace package body pkg_ecloud_chat
 as
     c_tipo_direta  constant varchar2(10) := 'DIRETA';
     c_tipo_grupo   constant varchar2(10) := 'GRUPO';
+    c_tipo_cliente constant varchar2(10) := 'CLIENTE';
+    c_lado_equipe  constant varchar2(10) := 'EQUIPE';
+    c_lado_cliente constant varchar2(10) := 'CLIENTE';
     c_papel_admin  constant varchar2(10) := 'ADMIN';
     c_papel_membro constant varchar2(10) := 'MEMBRO';
     c_max_busca    constant pls_integer  := 1000;   -- caracteres do texto usados na busca
@@ -57,6 +68,37 @@ as
         return l_usuario;
     end exigir_equipe;
 
+    -- Pessoa do portal do cliente (perfil CLIENTE), não o link mágico.
+    function eh_portal return boolean is
+    begin
+        return nvl(pkg_ecloud_ctx.is_portal, false) and not nvl(pkg_ecloud_ctx.is_link, false);
+    end eh_portal;
+
+    -- Equipe ou pessoa do portal (só na conversa do próprio cliente, o VPD
+    -- garante). Link mágico não identifica a pessoa: -20220.
+    function exigir_pessoa return number is
+    begin
+        if nvl(pkg_ecloud_ctx.is_link, false) then
+            raise_application_error(c_err_permissao,
+                'O link do protocolo não abre o chat; entre no portal com o seu usuário.');
+        end if;
+        if eh_portal then
+            if pkg_ecloud_ctx.usuario_id is null
+               or pkg_ecloud_ctx.cliente_id is null
+               or pkg_ecloud_ctx.escritorio_id is null then
+                raise_application_error(c_err_permissao, 'Entre no portal com o seu usuário para conversar.');
+            end if;
+            return pkg_ecloud_ctx.usuario_id;
+        end if;
+        return exigir_equipe;
+    end exigir_pessoa;
+
+    -- Lado de quem está conectado (checks e não lidas da conversa CLIENTE).
+    function meu_lado return varchar2 is
+    begin
+        return case when eh_portal then c_lado_cliente else c_lado_equipe end;
+    end meu_lado;
+
     -- Conversa visível para quem está conectado (o VPD já filtra).
     function conversa(p_conversa_id in number) return chat_conversa%rowtype is
         l chat_conversa%rowtype;
@@ -83,13 +125,35 @@ as
             raise_application_error(c_err_permissao, 'Você não participa desta conversa.');
     end meu_papel;
 
+    -- Conversa CLIENTE: quem abre, lê, envia ou anexa entra como participante
+    -- (equipe na primeira vez, caixa comum; pessoa nova do cliente idem). Nas
+    -- internas não faz nada (quem não participa nem enxerga).
+    procedure garantir_participante(p_c in chat_conversa%rowtype, p_eu in number) is
+        l_qtd number;
+    begin
+        if p_c.tipo <> c_tipo_cliente then
+            return;
+        end if;
+        select count(*) into l_qtd
+          from chat_participante
+         where conversa_id = p_c.conversa_id
+           and usuario_id  = p_eu;
+        if l_qtd = 0 then
+            insert into chat_participante (conversa_id, usuario_id, papel)
+            values (p_c.conversa_id, p_eu, c_papel_membro);
+        end if;
+    exception
+        when dup_val_on_index then
+            null;   -- outra aba da mesma pessoa entrou ao mesmo tempo
+    end garantir_participante;
+
     -- Grupo em que quem está conectado é ADMIN.
     function exigir_admin_grupo(p_conversa_id in number) return number is
         l_eu number := exigir_equipe;
         l_c  chat_conversa%rowtype := conversa(p_conversa_id);
     begin
         if l_c.tipo <> c_tipo_grupo then
-            raise_application_error(c_err_alteracao, 'Conversa direta não muda nome nem participantes.');
+            raise_application_error(c_err_alteracao, 'Só grupos mudam de nome e de participantes.');
         end if;
         if meu_papel(p_conversa_id, l_eu) <> c_papel_admin then
             raise_application_error(c_err_permissao, 'Só um administrador do grupo pode fazer isso.');
@@ -389,7 +453,7 @@ as
         l_ctx    pkg_ecloud_ctx.t_contexto;
     begin
         if l_c.tipo <> c_tipo_grupo then
-            raise_application_error(c_err_alteracao, 'Conversa direta não tem saída; ela só some da sua lista se você não escrever.');
+            raise_application_error(c_err_alteracao, 'Só se sai de grupo; esta conversa não tem saída.');
         end if;
         l_papel := meu_papel(p_conversa_id, l_eu);
 
@@ -435,16 +499,139 @@ as
             raise;
     end sair_grupo;
 
+    function abrir_cliente(p_cliente_id in number) return number is
+        l_eu      number := exigir_equipe;
+        l_ativo   cliente.ativo%type;
+        l_pessoas number;
+        l_id      number;
+    begin
+        begin
+            select ativo into l_ativo from cliente where cliente_id = p_cliente_id;   -- VPD: só do escritório
+        exception
+            when no_data_found then
+                raise_application_error(c_err_participante, 'Cliente não encontrado neste escritório.');
+        end;
+
+        select max(conversa_id) into l_id from chat_conversa where cliente_id = p_cliente_id;
+        if l_id is null then
+            if l_ativo <> 'S' then
+                raise_application_error(c_err_participante, 'Cliente inativo não recebe mensagens.');
+            end if;
+            select count(*) into l_pessoas
+              from usuario
+             where cliente_id = p_cliente_id
+               and escritorio_id = pkg_ecloud_ctx.escritorio_id
+               and perfil = 'CLIENTE'
+               and ativo = 'S';
+            if l_pessoas = 0 then
+                raise_application_error(c_err_participante,
+                    'Este cliente ainda não tem ninguém com acesso ao portal. '
+                    || 'Cadastre uma pessoa do cliente (perfil Cliente) para conversar.');
+            end if;
+            begin
+                insert into chat_conversa (tipo, cliente_id)
+                values (c_tipo_cliente, p_cliente_id)
+                returning conversa_id into l_id;
+            exception
+                when dup_val_on_index then
+                    -- outra pessoa abriu ao mesmo tempo (o cliente ou um colega)
+                    select max(conversa_id) into l_id from chat_conversa where cliente_id = p_cliente_id;
+                    if l_id is null then
+                        raise_application_error(c_err_permissao, 'Não foi possível abrir a conversa; tente de novo.');
+                    end if;
+            end;
+        end if;
+
+        -- quem abriu e as pessoas ativas do portal que ainda não estão (um só
+        -- comando: MEMBROS é recalculado ao fim dele)
+        insert into chat_participante (conversa_id, usuario_id, papel)
+        select l_id, u.usuario_id, c_papel_membro
+          from usuario u
+         where u.escritorio_id = pkg_ecloud_ctx.escritorio_id
+           and u.ativo = 'S'
+           and (u.usuario_id = l_eu or (u.perfil = 'CLIENTE' and u.cliente_id = p_cliente_id))
+           and not exists (select 1
+                             from chat_participante p
+                            where p.conversa_id = l_id
+                              and p.usuario_id  = u.usuario_id);
+        return l_id;
+    end abrir_cliente;
+
+    function minha_conversa return number is
+        l_eu  number;
+        l_cli number := pkg_ecloud_ctx.cliente_id;
+        l_id  number;
+    begin
+        if not eh_portal then
+            raise_application_error(c_err_permissao,
+                'Esta é a conversa do portal; a equipe abre a do cliente pela lista de clientes do chat.');
+        end if;
+        l_eu := exigir_pessoa;
+
+        select max(conversa_id) into l_id from chat_conversa where cliente_id = l_cli;   -- VPD: só a própria
+        if l_id is null then
+            begin
+                insert into chat_conversa (tipo, cliente_id)
+                values (c_tipo_cliente, l_cli)
+                returning conversa_id into l_id;
+            exception
+                when dup_val_on_index then
+                    select max(conversa_id) into l_id from chat_conversa where cliente_id = l_cli;
+                    if l_id is null then
+                        raise_application_error(c_err_permissao, 'Não foi possível abrir a conversa; tente de novo.');
+                    end if;
+            end;
+        end if;
+        garantir_participante(conversa(l_id), l_eu);
+        return l_id;
+    end minha_conversa;
+
+    -- "Excluir para todos" (decisão do Daniel em 04/12/2026). A conversa
+    -- some com mensagens e anexos (cascata) e participantes; não volta.
+    procedure excluir_conversa(p_conversa_id in number) is
+        l_eu    number := exigir_equipe;
+        l_c     chat_conversa%rowtype := conversa(p_conversa_id);
+        l_papel chat_participante.papel%type;
+        l_ctx   pkg_ecloud_ctx.t_contexto;
+    begin
+        if l_c.tipo = c_tipo_grupo then
+            if meu_papel(p_conversa_id, l_eu) <> c_papel_admin then
+                raise_application_error(c_err_permissao, 'Só um administrador do grupo pode excluir o grupo.');
+            end if;
+        elsif l_c.tipo = c_tipo_direta then
+            l_papel := meu_papel(p_conversa_id, l_eu);   -- uma das duas pessoas
+        elsif not nvl(pkg_ecloud_ctx.tem_perfil('ADMINISTRADOR'), false) then
+            raise_application_error(c_err_permissao,
+                'Só o administrador do escritório pode excluir a conversa de um cliente.');
+        end if;
+
+        -- participantes e conversa só se apagam no contexto de sistema
+        -- (triggers); mensagens e anexos vão em cascata com a conversa
+        l_ctx := pkg_ecloud_ctx.guardar;
+        pkg_ecloud_ctx.definir_contexto_sistema(l_c.escritorio_id);
+        delete from chat_anexo where conversa_id = p_conversa_id and mensagem_id is null;
+        delete from chat_participante where conversa_id = p_conversa_id;
+        delete from chat_conversa where conversa_id = p_conversa_id;
+        pkg_ecloud_ctx.restaurar(l_ctx);
+    exception
+        when others then
+            if l_ctx.modo is not null then
+                pkg_ecloud_ctx.restaurar(l_ctx);
+            end if;
+            raise;
+    end excluir_conversa;
+
     procedure definir_preferencias(
         p_conversa_id in number,
         p_fixada      in varchar2 default null,
         p_silenciada  in varchar2 default null)
     is
-        l_eu number := exigir_equipe;
+        l_eu number := exigir_pessoa;
     begin
         if nvl(p_fixada, 'S') not in ('S', 'N') or nvl(p_silenciada, 'S') not in ('S', 'N') then
             raise_application_error(c_err_alteracao, 'Use S ou N para fixar e silenciar.');
         end if;
+        garantir_participante(conversa(p_conversa_id), l_eu);
         update chat_participante
            set fixada     = nvl(p_fixada, fixada),
                silenciada = nvl(p_silenciada, silenciada)
@@ -509,7 +696,7 @@ as
         p_mime_type    in varchar2,
         p_conteudo     in blob) return number
     is
-        l_eu   number := exigir_equipe;
+        l_eu   number := exigir_pessoa;
         l_c    chat_conversa%rowtype := conversa(p_conversa_id);
         l_nome varchar2(4000) := trim(regexp_substr(p_nome_arquivo, '[^\\/]+$'));
         l_ext  varchar2(100);
@@ -542,6 +729,7 @@ as
         if length(l_nome) > 255 then
             l_nome := substr(l_nome, 1, 250 - length(l_ext)) || '.' || l_ext;
         end if;
+        garantir_participante(l_c, l_eu);
 
         -- função privada não entra em SQL (PLS-00231): calcula antes
         l_mime := mime_da_extensao(l_ext);
@@ -553,7 +741,7 @@ as
     end receber_anexo;
 
     procedure descartar_anexo(p_anexo_id in number) is
-        l_eu number := exigir_equipe;
+        l_eu number := exigir_pessoa;
     begin
         delete from chat_anexo
          where anexo_id = p_anexo_id
@@ -570,7 +758,7 @@ as
         p_anexos      in apex_t_number default null,
         p_ref_cliente in varchar2      default null) return number
     is
-        l_eu     number := exigir_equipe;
+        l_eu     number := exigir_pessoa;
         l_texto  clob := texto_limpo(p_texto);
         l_anexos apex_t_number;
         l_qtd    pls_integer;
@@ -587,6 +775,9 @@ as
                 return l_id;
             end if;
         end if;
+
+        -- conversa visível (o VPD tira a alheia) e, na CLIENTE, a equipe entra
+        garantir_participante(conversa(p_conversa_id), l_eu);
 
         l_anexos := lista_limpa(p_anexos, null);
         l_qtd    := l_anexos.count;   -- método de coleção não entra em SQL (ORA-00984)
@@ -646,7 +837,7 @@ as
     end minha_mensagem;
 
     procedure editar(p_mensagem_id in number, p_texto in clob) is
-        l_eu    number := exigir_equipe;
+        l_eu    number := exigir_pessoa;
         l_m     chat_mensagem%rowtype := minha_mensagem(p_mensagem_id, l_eu);
         l_texto clob;
     begin
@@ -666,7 +857,7 @@ as
     end editar;
 
     procedure apagar(p_mensagem_id in number) is
-        l_eu number := exigir_equipe;
+        l_eu number := exigir_pessoa;
         l_m  chat_mensagem%rowtype := minha_mensagem(p_mensagem_id, l_eu);
     begin
         if l_m.apagada_em is not null then
@@ -683,7 +874,7 @@ as
     ----------------------------------------------------------------------------
 
     procedure marcar_entregue is
-        l_eu number := exigir_equipe;
+        l_eu number := exigir_pessoa;
     begin
         update chat_participante p
            set p.ultima_entregue_seq = (select c.ultima_seq from chat_conversa c where c.conversa_id = p.conversa_id)
@@ -693,10 +884,11 @@ as
     end marcar_entregue;
 
     procedure marcar_lida(p_conversa_id in number, p_ate_seq in number default null) is
-        l_eu  number := exigir_equipe;
+        l_eu  number := exigir_pessoa;
         l_c   chat_conversa%rowtype := conversa(p_conversa_id);
         l_ate number := least(nvl(p_ate_seq, l_c.ultima_seq), l_c.ultima_seq);
     begin
+        garantir_participante(l_c, l_eu);
         update chat_participante
            set ultima_lida_seq = l_ate
          where conversa_id = p_conversa_id
@@ -706,7 +898,7 @@ as
     end marcar_lida;
 
     procedure registrar_presenca is
-        l_eu number := exigir_equipe;
+        l_eu number := exigir_pessoa;
     begin
         merge into chat_presenca d
         using (select l_eu usuario_id from dual) o
@@ -717,17 +909,30 @@ as
             insert (usuario_id) values (o.usuario_id);
     end registrar_presenca;
 
+    -- Internas: o que passou da leitura da própria pessoa. CLIENTE (caixa
+    -- comum): o que passou da leitura mais adiantada do próprio lado, mesmo
+    -- sem participar ainda (a equipe toda vê a conversa do cliente).
     function nao_lidas return number is
-        l_eu  number := exigir_equipe;
-        l_qtd number;
+        l_eu   number := exigir_pessoa;
+        l_lado varchar2(10) := meu_lado;
+        l_qtd  number;
     begin
-        select nvl(sum(greatest(c.ultima_seq - p.ultima_lida_seq, 0)), 0)
+        select nvl(sum(greatest(c.ultima_seq
+                                - case when c.tipo = c_tipo_cliente then
+                                           (select nvl(max(px.ultima_lida_seq), 0)
+                                              from chat_participante px
+                                             where px.conversa_id = c.conversa_id
+                                               and px.lado = l_lado
+                                               and px.saiu_em is null)
+                                       else p.ultima_lida_seq end, 0)), 0)
           into l_qtd
-          from chat_participante p
-          join chat_conversa c on c.conversa_id = p.conversa_id
-         where p.usuario_id = l_eu
+          from chat_conversa c
+          left join chat_participante p
+            on p.conversa_id = c.conversa_id
+           and p.usuario_id  = l_eu
            and p.saiu_em is null
-           and p.silenciada = 'N';
+         where (p.usuario_id is not null or c.tipo = c_tipo_cliente)
+           and nvl(p.silenciada, 'N') = 'N';
         return l_qtd;
     end nao_lidas;
 
@@ -744,15 +949,24 @@ as
         l_busca  varchar2(400) := normalizar(substr(trim(p_busca), 1, 100));
         l_json   clob;
     begin
-        if l_filtro not in (c_filtro_todas, c_filtro_nao_lidas, c_filtro_grupos) then
+        if l_filtro not in (c_filtro_todas, c_filtro_nao_lidas, c_filtro_grupos, c_filtro_clientes) then
             raise_application_error(c_err_alteracao, 'Filtro desconhecido: ' || p_filtro);
         end if;
 
+        -- internas em que participa + todas as CLIENTE do escritório (caixa
+        -- comum: aparecem mesmo antes de a pessoa entrar como participante)
         with base as (
-            select c.conversa_id, c.tipo, c.titulo, c.ultima_seq, c.criado_em,
+            select c.conversa_id, c.tipo, c.titulo, c.ultima_seq, c.criado_em, c.cliente_id,
                    coalesce(c.ultima_mensagem_em, c.criado_em) as ordem_em,
-                   p.fixada, p.silenciada, p.papel,
-                   greatest(c.ultima_seq - p.ultima_lida_seq, 0) as nao_lidas,
+                   nvl(p.fixada, 'N') as fixada, nvl(p.silenciada, 'N') as silenciada, p.papel,
+                   greatest(c.ultima_seq
+                            - case when c.tipo = c_tipo_cliente then
+                                       (select nvl(max(px.ultima_lida_seq), 0)
+                                          from chat_participante px
+                                         where px.conversa_id = c.conversa_id
+                                           and px.lado = c_lado_equipe
+                                           and px.saiu_em is null)
+                                   else p.ultima_lida_seq end, 0) as nao_lidas,
                    (select p2.usuario_id
                       from chat_participante p2
                      where p2.conversa_id = c.conversa_id
@@ -764,22 +978,38 @@ as
                      where p3.conversa_id = c.conversa_id
                        and p3.saiu_em is null) as qtd_membros
               from chat_conversa c
-              join chat_participante p
+              left join chat_participante p
                 on p.conversa_id = c.conversa_id
                and p.usuario_id  = l_eu
                and p.saiu_em is null
+             where p.usuario_id is not null
+                or c.tipo = c_tipo_cliente
         ),
         com_nome as (
             select b.*,
-                   case when b.tipo = c_tipo_grupo then b.titulo else u.nome end as nome_exibido,
-                   case when b.tipo = c_tipo_grupo then b.qtd_membros || ' pessoas'
-                        else nvl(u.cargo, initcap(u.perfil)) end as cargo,
+                   case b.tipo when c_tipo_grupo   then b.titulo
+                               when c_tipo_cliente then cl.razao_social
+                               else u.nome end as nome_exibido,
+                   case b.tipo when c_tipo_grupo   then b.qtd_membros || ' pessoas'
+                               when c_tipo_cliente then 'Cliente'
+                               else nvl(u.cargo, initcap(u.perfil)) end as cargo,
+                   -- conversa CLIENTE: online se alguém do cliente deu sinal
+                   case when b.tipo = c_tipo_cliente then
+                            (select case when count(*) > 0 then 'S' else 'N' end
+                               from chat_participante pc
+                               join chat_presenca pr on pr.usuario_id = pc.usuario_id
+                              where pc.conversa_id = b.conversa_id
+                                and pc.lado = c_lado_cliente
+                                and pc.saiu_em is null
+                                and pr.ultimo_sinal_em > systimestamp - numtodsinterval(c_online_segundos, 'SECOND'))
+                   end as online_cliente,
                    m.mensagem_id, m.seq as m_seq, m.tipo as m_tipo, m.autor_usuario_id as m_autor,
                    m.apagada_em as m_apagada, m.qtd_anexos as m_anexos, m.criado_em as m_em,
-                   ua.nome as m_autor_nome,
+                   coalesce(m.autor_nome, ua.nome) as m_autor_nome,
                    case when m.apagada_em is null then dbms_lob.substr(m.texto, 120, 1) end as m_texto
               from base b
               left join usuario u on u.usuario_id = b.outro_id
+              left join cliente cl on cl.cliente_id = b.cliente_id
               left join chat_mensagem m
                 on m.conversa_id = b.conversa_id
                and m.seq = b.ultima_seq
@@ -792,8 +1022,10 @@ as
                        'titulo'     value nome_exibido,
                        'iniciais'   value pkg_ecloud_chat.iniciais(nome_exibido),
                        'cargo'      value cargo,
-                       'online'     value case when outro_id is not null then pkg_ecloud_chat.esta_online(outro_id) end,
+                       'online'     value case when outro_id is not null then pkg_ecloud_chat.esta_online(outro_id)
+                                                else online_cliente end,
                        'usuarioId'  value outro_id,
+                       'clienteId'  value cliente_id,
                        'papel'      value papel,
                        'fixada'     value fixada,
                        'silenciada' value silenciada,
@@ -817,6 +1049,7 @@ as
           from com_nome
          where (l_filtro <> c_filtro_nao_lidas or nao_lidas > 0)
            and (l_filtro <> c_filtro_grupos or tipo = c_tipo_grupo)
+           and (l_filtro <> c_filtro_clientes or tipo = c_tipo_cliente)
            and (l_busca is null
                 or instr(pkg_ecloud_chat.normalizar(nome_exibido), l_busca) > 0
                 or exists (select 1
@@ -834,7 +1067,7 @@ as
         p_desde_seq   in number default 0,
         p_antes_seq   in number default null) return clob
     is
-        l_eu   number := exigir_equipe;
+        l_eu   number := exigir_pessoa;
         l_c    chat_conversa%rowtype := conversa(p_conversa_id);
         l_de   number;
         l_ate  number;
@@ -858,8 +1091,13 @@ as
                        'seq'      value m.seq,
                        'tipo'     value m.tipo,
                        'autorId'  value m.autor_usuario_id,
-                       'autor'    value u.nome,
-                       'iniciais' value pkg_ecloud_chat.iniciais(u.nome),
+                       -- AUTOR_NOME: o portal não lê USUARIO da equipe (VPD)
+                       'autor'    value coalesce(m.autor_nome, u.nome),
+                       'iniciais' value pkg_ecloud_chat.iniciais(coalesce(m.autor_nome, u.nome)),
+                       'lado'     value (select px.lado
+                                           from chat_participante px
+                                          where px.conversa_id = m.conversa_id
+                                            and px.usuario_id  = m.autor_usuario_id),
                        'meu'      value case when m.autor_usuario_id = l_eu then 'S' else 'N' end,
                        'texto'    value case when m.apagada_em is null then m.texto end,
                        'em'       value pkg_ecloud_chat.iso(m.criado_em),
@@ -916,24 +1154,53 @@ as
         return nvl(l_json, to_clob('[]'));
     end usuarios_json;
 
-    ----------------------------------------------------------------------------
-    -- Conversa com cliente (fase 1 de 04/12/2026): só a assinatura, para o
-    -- pacote continuar compilando com a spec nova. A implementação entra na
-    -- fase 2; até lá respondem -20221.
-    ----------------------------------------------------------------------------
-    function abrir_cliente(p_cliente_id in number) return number is
-    begin
-        raise_application_error(c_err_alteracao, 'A conversa com clientes ainda não está disponível.');
-    end abrir_cliente;
-
-    function minha_conversa return number is
-    begin
-        raise_application_error(c_err_alteracao, 'A conversa com o escritório ainda não está disponível.');
-    end minha_conversa;
-
+    -- Clientes ativos do escritório para "nova conversa > cliente". Quem
+    -- ainda não tem pessoa ativa no portal vem com pessoas = 0 (a tela mostra
+    -- o cliente desabilitado e explica; ABRIR_CLIENTE recusa com -20223).
     function clientes_json(p_busca in varchar2 default null) return clob is
+        l_eu    number := exigir_equipe;
+        l_busca varchar2(400) := normalizar(substr(trim(p_busca), 1, 100));
+        l_cnpj  varchar2(100) := upper(regexp_replace(substr(p_busca, 1, 100), '[^0-9A-Za-z]'));
+        l_json  clob;
     begin
-        raise_application_error(c_err_alteracao, 'A conversa com clientes ainda não está disponível.');
+        select json_arrayagg(
+                   json_object(
+                       'clienteId'  value cliente_id,
+                       'nome'       value razao_social,
+                       'fantasia'   value nome_fantasia,
+                       'iniciais'   value pkg_ecloud_chat.iniciais(razao_social),
+                       'cnpj'       value cnpj,
+                       'conversaId' value conversa_id,
+                       'pessoas'    value pessoas,
+                       'online'     value online
+                       absent on null returning clob)
+                   order by razao_social, cliente_id
+                   returning clob)
+          into l_json
+          from (select cl.cliente_id, cl.razao_social, cl.nome_fantasia, cl.cnpj, c.conversa_id,
+                       (select count(*)
+                          from usuario u
+                         where u.cliente_id = cl.cliente_id
+                           and u.perfil = 'CLIENTE'
+                           and u.ativo = 'S') as pessoas,
+                       (select case when count(*) > 0 then 'S' else 'N' end
+                          from usuario u
+                          join chat_presenca pr on pr.usuario_id = u.usuario_id
+                         where u.cliente_id = cl.cliente_id
+                           and u.perfil = 'CLIENTE'
+                           and u.ativo = 'S'
+                           and pr.ultimo_sinal_em > systimestamp - numtodsinterval(c_online_segundos, 'SECOND')) as online
+                  from cliente cl
+                  left join chat_conversa c on c.cliente_id = cl.cliente_id
+                 where cl.escritorio_id = pkg_ecloud_ctx.escritorio_id
+                   and cl.ativo = 'S'
+                   and (l_busca is null
+                        or instr(pkg_ecloud_chat.normalizar(cl.razao_social), l_busca) > 0
+                        or instr(pkg_ecloud_chat.normalizar(cl.nome_fantasia), l_busca) > 0
+                        or (length(l_cnpj) >= 3 and instr(cl.cnpj, l_cnpj) > 0))
+                 order by cl.razao_social, cl.cliente_id
+                 fetch first 200 rows only);
+        return nvl(l_json, to_clob('[]'));
     end clientes_json;
 
     function sincronizar(
@@ -942,63 +1209,89 @@ as
         p_visivel     in varchar2 default 'S',
         p_lista       in varchar2 default 'S') return clob
     is
-        l_eu       number := exigir_equipe;
+        l_eu       number := exigir_pessoa;
+        l_portal   boolean := eh_portal;
+        l_lado     varchar2(10) := meu_lado;
         l_c        chat_conversa%rowtype;
         l_json     json_object_t := json_object_t();
         l_leitura  json_object_t := json_object_t();
         l_entregue number;
         l_lida     number;
         l_part     clob;
+        l_titulo   varchar2(200);
     begin
         registrar_presenca;
-        marcar_entregue;
 
         if p_conversa_id is not null then
             l_c := conversa(p_conversa_id);
-            if p_visivel = 'S' then
-                marcar_lida(p_conversa_id);
-            end if;
+            garantir_participante(l_c, l_eu);   -- antes da entrega: a equipe entra na CLIENTE
+        end if;
+        marcar_entregue;
+        if p_conversa_id is not null and p_visivel = 'S' then
+            marcar_lida(p_conversa_id);
         end if;
 
         l_json.put('agora', iso(systimestamp));
         l_json.put('naoLidas', nao_lidas);
 
-        if nvl(p_lista, 'S') = 'S' then
+        -- lista de conversas: só a equipe (o portal tem uma conversa só)
+        if nvl(p_lista, 'S') = 'S' and not l_portal then
             l_json.put('conversas', json_array_t(conversas_json));
         end if;
 
         if p_conversa_id is not null then
             l_json.put('mensagens', json_array_t(mensagens_json(p_conversa_id, p_desde_seq)));
 
-            -- checks: o menor ponto de entrega e de leitura dos outros
-            select nvl(min(ultima_entregue_seq), 0), nvl(min(ultima_lida_seq), 0)
-              into l_entregue, l_lida
-              from chat_participante
-             where conversa_id = p_conversa_id
-               and usuario_id <> l_eu
-               and saiu_em is null;
+            if l_c.tipo = c_tipo_cliente then
+                -- dois lados: a marca mais adiantada de quem está do outro lado
+                select nvl(max(ultima_entregue_seq), 0), nvl(max(ultima_lida_seq), 0)
+                  into l_entregue, l_lida
+                  from chat_participante
+                 where conversa_id = p_conversa_id
+                   and lado <> l_lado
+                   and saiu_em is null;
+            else
+                -- internas: o menor ponto de entrega e de leitura dos outros
+                select nvl(min(ultima_entregue_seq), 0), nvl(min(ultima_lida_seq), 0)
+                  into l_entregue, l_lida
+                  from chat_participante
+                 where conversa_id = p_conversa_id
+                   and usuario_id <> l_eu
+                   and saiu_em is null;
+            end if;
             l_leitura.put('entregueAte', l_entregue);
             l_leitura.put('lidaAte', l_lida);
             l_json.put('leitura', l_leitura);
 
-            select json_arrayagg(
-                       json_object(
-                           'usuarioId' value u.usuario_id,
-                           'nome'      value u.nome,
-                           'iniciais'  value pkg_ecloud_chat.iniciais(u.nome),
-                           'cargo'     value nvl(u.cargo, initcap(u.perfil)),
-                           'papel'     value p.papel,
-                           'online'    value pkg_ecloud_chat.esta_online(u.usuario_id)
-                           absent on null returning clob)
-                       order by u.nome
-                       returning clob)
-              into l_part
-              from chat_participante p
-              join usuario u on u.usuario_id = p.usuario_id
-             where p.conversa_id = p_conversa_id
-               and p.usuario_id <> l_eu
-               and p.saiu_em is null;
-            l_json.put('participantes', json_array_t(nvl(l_part, to_clob('[]'))));
+            if l_portal then
+                -- o portal não lê USUARIO da equipe: título = nome do escritório
+                select nvl(nome_fantasia, razao_social) into l_titulo
+                  from escritorio
+                 where escritorio_id = l_c.escritorio_id;
+                l_json.put('titulo', l_titulo);
+                l_json.put('participantes', json_array_t('[]'));
+            else
+                select json_arrayagg(
+                           json_object(
+                               'usuarioId' value u.usuario_id,
+                               'nome'      value u.nome,
+                               'iniciais'  value pkg_ecloud_chat.iniciais(u.nome),
+                               'cargo'     value case when p.lado = c_lado_cliente then 'Cliente'
+                                                      else nvl(u.cargo, initcap(u.perfil)) end,
+                               'papel'     value p.papel,
+                               'lado'      value p.lado,
+                               'online'    value pkg_ecloud_chat.esta_online(u.usuario_id)
+                               absent on null returning clob)
+                           order by p.lado desc, u.nome
+                           returning clob)
+                  into l_part
+                  from chat_participante p
+                  join usuario u on u.usuario_id = p.usuario_id
+                 where p.conversa_id = p_conversa_id
+                   and p.usuario_id <> l_eu
+                   and p.saiu_em is null;
+                l_json.put('participantes', json_array_t(nvl(l_part, to_clob('[]'))));
+            end if;
         end if;
 
         return l_json.to_clob;
@@ -1029,7 +1322,7 @@ as
     end rfc5987;
 
     procedure baixar_anexo(p_anexo_id in number, p_inline in varchar2 default 'N') is
-        l_eu     number := exigir_equipe;
+        l_eu     number := exigir_pessoa;
         l_nome   chat_anexo.nome_arquivo%type;
         l_mime   chat_anexo.mime_type%type;
         l_tam    chat_anexo.tamanho%type;

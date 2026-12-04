@@ -4,8 +4,10 @@
 -- envio com texto, emoji e anexo, reenvio idempotente, entrega e leitura
 -- (checks), polling (SINCRONIZAR), lista com filtros e busca, edição,
 -- mensagem apagada, grupos (criar, renomear, incluir, remover, sair com
--- passagem do papel de ADMIN), preferências, limpeza de anexos pendentes e
--- isolamento (outro escritório e portal do cliente).
+-- passagem do papel de ADMIN), preferências, limpeza de anexos pendentes,
+-- isolamento (outro escritório e portal do cliente), conversa com cliente
+-- (abrir pela equipe e pelo portal, caixa comum, checks por lado, lista de
+-- clientes) e exclusão de conversa para todos.
 --
 -- Nada faz COMMIT (SINCRONIZAR deixa para o APEX e EXPURGAR roda com
 -- p_commit => false): tudo é desfeito no fim (rollback). Escritórios de teste
@@ -52,6 +54,12 @@ declare
     l_anx     number;
     l_anx2    number;
     l_seq     number;
+    l_cli_sem number;   -- cliente de A sem ninguém no portal
+    l_cnv     number;   -- conversa do cliente A
+    l_cnv2    number;
+    l_dir3    number;
+    l_cm1     number;
+    l_cm2     number;
 
     procedure confere(p_desc in varchar2, p_ok in boolean) is
     begin
@@ -80,6 +88,19 @@ declare
     begin
         pkg_ecloud_ctx.definir_contexto(p_username);
     end como;
+
+    -- Elemento do array JSON cujo campo numérico p_campo vale p_id.
+    function achar(p_arr in json_array_t, p_campo in varchar2, p_id in number) return json_object_t is
+        l json_object_t;
+    begin
+        for i in 0 .. p_arr.get_size - 1 loop
+            l := treat(p_arr.get(i) as json_object_t);
+            if l.get_number(p_campo) = p_id then
+                return l;
+            end if;
+        end loop;
+        return json_object_t();
+    end achar;
 begin
     savepoint inicio_chat;
 
@@ -359,12 +380,199 @@ begin
         espera_erro('declare n number; begin n := pkg_ecloud_chat.enviar(' || l_dir || q'[, 'oi'); end;]', -20220));
 
     como('TESTE_CHAT2_PORTAL');
-    confere('portal do cliente não usa o chat (ORA-20220)',
-        espera_erro('declare c clob; begin c := pkg_ecloud_chat.sincronizar; end;', -20220));
+    confere('portal não lê conversa interna (ORA-20220)',
+        espera_erro('declare c clob; begin c := pkg_ecloud_chat.mensagens_json(' || l_dir || '); end;', -20220));
+    confere('portal não escreve em conversa interna (ORA-20220)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.enviar(' || l_dir || q'[, 'oi'); end;]', -20220));
 
     pkg_ecloud_ctx.limpar_contexto;
     confere('sem contexto não usa o chat (ORA-20220)',
         espera_erro('declare n number; begin n := pkg_ecloud_chat.nao_lidas; end;', -20220));
+
+    ----------------------------------------------------------------------------
+    -- Conversa com cliente (tipo CLIENTE, docs/13-chat-interno.md seção 12)
+    ----------------------------------------------------------------------------
+    pkg_ecloud_ctx.definir_contexto_sistema;
+    insert into cliente (escritorio_id, cnpj, razao_social, uf, municipio_ibge, regime)
+    values (l_esc_a, '11222333000181', 'Cliente Sem Portal', 'RS', 4314902, 'REGULAR')
+    returning cliente_id into l_cli_sem;
+
+    -- equipe: lista de clientes para "nova conversa"
+    como('TESTE_CHAT2_BRUNO');
+    l_arr := json_array_t(pkg_ecloud_chat.clientes_json);
+    confere('clientes: lista os 2 clientes ativos', l_arr.get_size = 2);
+    l_obj := achar(l_arr, 'clienteId', l_cli_a);
+    confere('clientes: cliente A com 1 pessoa no portal e sem conversa ainda',
+        l_obj.get_number('pessoas') = 1 and not l_obj.has('conversaId') and l_obj.get_string('nome') = 'Cliente do Chat A');
+    confere('clientes: cliente sem portal vem com 0 pessoas',
+        achar(l_arr, 'clienteId', l_cli_sem).get_number('pessoas') = 0);
+    confere('clientes: busca pelo nome sem acento', json_array_t(pkg_ecloud_chat.clientes_json('CHAT A')).get_size = 1);
+    confere('clientes: busca pelo CNPJ com máscara', json_array_t(pkg_ecloud_chat.clientes_json('11.444.777')).get_size = 1);
+    confere('cliente sem pessoa no portal não abre conversa (ORA-20223)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.abrir_cliente(' || l_cli_sem || '); end;', -20223));
+    confere('cliente inexistente não abre conversa (ORA-20223)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.abrir_cliente(-1); end;', -20223));
+    confere('equipe não usa minha_conversa (ORA-20220)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.minha_conversa; end;', -20220));
+
+    -- Bruno abre a conversa do cliente A e escreve
+    l_cnv := pkg_ecloud_chat.abrir_cliente(l_cli_a);
+    confere('abrir o cliente de novo devolve a mesma conversa', pkg_ecloud_chat.abrir_cliente(l_cli_a) = l_cnv);
+    select count(*) into l_qtd from chat_participante
+     where conversa_id = l_cnv
+       and ((usuario_id = l_bruno and lado = 'EQUIPE') or (usuario_id = l_portal and lado = 'CLIENTE'));
+    confere('conversa do cliente com Bruno (EQUIPE) e a pessoa do portal (CLIENTE)', l_qtd = 2);
+    confere('clientes: cliente A agora com a conversa',
+        achar(json_array_t(pkg_ecloud_chat.clientes_json), 'clienteId', l_cli_a).get_number('conversaId') = l_cnv);
+    l_cm1 := pkg_ecloud_chat.enviar(l_cnv, 'Olá! Precisamos da nota de novembro.');
+
+    -- portal: selo e sincronização sem lista de conversas
+    como('TESTE_CHAT2_PORTAL');
+    l_obj := json_object_t(pkg_ecloud_chat.sincronizar(p_conversa_id => null));
+    confere('portal: rodada sem conversa funciona, selo com 1', l_obj.get_number('naoLidas') = 1);
+    confere('portal: nunca recebe a lista de conversas', not l_obj.has('conversas'));
+
+    como('TESTE_CHAT2_BRUNO');
+    l_obj := json_object_t(pkg_ecloud_chat.sincronizar(l_cnv, 1));
+    confere('Bruno: entregue ao cliente (dois checks cinza)',
+        l_obj.get_object('leitura').get_number('entregueAte') = 1 and l_obj.get_object('leitura').get_number('lidaAte') = 0);
+    l_arr := l_obj.get_array('participantes');
+    confere('Bruno: participante é a pessoa do cliente (lado e cargo)',
+        l_arr.get_size = 1
+        and treat(l_arr.get(0) as json_object_t).get_string('lado') = 'CLIENTE'
+        and treat(l_arr.get(0) as json_object_t).get_string('cargo') = 'Cliente');
+
+    como('TESTE_CHAT2_PORTAL');
+    confere('portal: minha_conversa devolve a conversa do cliente', pkg_ecloud_chat.minha_conversa = l_cnv);
+    l_obj := json_object_t(pkg_ecloud_chat.sincronizar(l_cnv, 0, 'S'));
+    l_arr := l_obj.get_array('mensagens');
+    confere('portal: lê a mensagem com o nome de quem escreveu (AUTOR_NOME)',
+        l_arr.get_size = 1
+        and treat(l_arr.get(0) as json_object_t).get_string('autor') = 'Bruno Lima'
+        and treat(l_arr.get(0) as json_object_t).get_string('lado') = 'EQUIPE'
+        and treat(l_arr.get(0) as json_object_t).get_string('meu') = 'N');
+    confere('portal: título é o nome do escritório', l_obj.get_string('titulo') = 'Escritório Chat A');
+    confere('portal: sem lista de participantes da equipe', l_obj.get_array('participantes').get_size = 0);
+    confere('portal: conversa aberta zera o selo', l_obj.get_number('naoLidas') = 0);
+    confere('portal: lida pela equipe até 1 (quem escreveu já leu)', l_obj.get_object('leitura').get_number('lidaAte') = 1);
+    l_anx := pkg_ecloud_chat.receber_anexo(l_cnv, 'nota novembro.pdf', 'application/pdf', arquivo('%PDF-1.4 nota'));
+    l_cm2 := pkg_ecloud_chat.enviar(l_cnv, 'Segue a nota', apex_t_number(l_anx));
+    pkg_ecloud_chat.editar(l_cm2, 'Segue a nota de novembro');
+    select count(*) into l_qtd from chat_mensagem where mensagem_id = l_cm2 and editada_em is not null and qtd_anexos = 1;
+    confere('portal: envia com anexo e edita a própria mensagem', l_qtd = 1);
+    confere('portal: não edita mensagem da equipe (ORA-20220)',
+        espera_erro('begin pkg_ecloud_chat.editar(' || l_cm1 || q'[, 'alterado'); end;]', -20220));
+    pkg_ecloud_chat.definir_preferencias(l_cnv, p_silenciada => 'S');
+    pkg_ecloud_chat.definir_preferencias(l_cnv, p_silenciada => 'N');
+    confere('portal: não lista conversas da equipe (ORA-20220)',
+        espera_erro('declare c clob; begin c := pkg_ecloud_chat.conversas_json; end;', -20220));
+    confere('portal: não lista a equipe (ORA-20220)',
+        espera_erro('declare c clob; begin c := pkg_ecloud_chat.usuarios_json; end;', -20220));
+    confere('portal: não lista clientes (ORA-20220)',
+        espera_erro('declare c clob; begin c := pkg_ecloud_chat.clientes_json; end;', -20220));
+    confere('portal: não abre direta (ORA-20220)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.abrir_direta(' || l_bruno || '); end;', -20220));
+    confere('portal: não cria grupo (ORA-20220)',
+        espera_erro(q'[declare n number; begin n := pkg_ecloud_chat.criar_grupo('G', apex_t_number(]' || l_bruno || ')); end;', -20220));
+    confere('portal: não usa abrir_cliente (ORA-20220)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.abrir_cliente(' || l_cli_a || '); end;', -20220));
+    confere('portal: não exclui a conversa (ORA-20220)',
+        espera_erro('begin pkg_ecloud_chat.excluir_conversa(' || l_cnv || '); end;', -20220));
+
+    -- caixa comum: Carla vê a conversa sem participar, com a não lida
+    como('TESTE_CHAT2_CARLA');
+    l_arr := json_array_t(pkg_ecloud_chat.conversas_json('CLIENTES'));
+    l_obj := achar(l_arr, 'id', l_cnv);
+    confere('Carla vê a conversa do cliente em Clientes', l_arr.get_size = 1);
+    confere('lista: título é a razão social do cliente, tipo CLIENTE',
+        l_obj.get_string('titulo') = 'Cliente do Chat A' and l_obj.get_string('tipo') = 'CLIENTE'
+        and l_obj.get_string('cargo') = 'Cliente' and l_obj.get_number('clienteId') = l_cli_a);
+    confere('lista: 1 não lida para a equipe (a do cliente)', l_obj.get_number('naoLidas') = 1);
+    confere('lista: cliente online (deu sinal agora)', l_obj.get_string('online') = 'S');
+    confere('lista: última mensagem com o primeiro nome do cliente',
+        l_obj.get_object('ultima').get_string('autor') = 'Pessoa');
+    select count(*) into l_qtd from chat_participante where conversa_id = l_cnv and usuario_id = l_carla;
+    confere('Carla ainda não é participante', l_qtd = 0);
+
+    como('TESTE_CHAT2_BRUNO');
+    confere('filtro Clientes do Bruno: 1', json_array_t(pkg_ecloud_chat.conversas_json('CLIENTES')).get_size = 1);
+    confere('filtro Grupos não traz a do cliente',
+        achar(json_array_t(pkg_ecloud_chat.conversas_json('GRUPOS')), 'id', l_cnv).get_size = 0);
+    l_obj := json_object_t(pkg_ecloud_chat.sincronizar(l_cnv, 1, 'S'));
+    l_arr := l_obj.get_array('mensagens');
+    confere('Bruno: recebe a mensagem do cliente com anexo',
+        l_arr.get_size = 1
+        and treat(l_arr.get(0) as json_object_t).get_string('lado') = 'CLIENTE'
+        and treat(l_arr.get(0) as json_object_t).get_string('autor') = 'Pessoa do Cliente'
+        and treat(l_arr.get(0) as json_object_t).get_array('anexos').get_size = 1);
+    confere('Bruno: lida pelo cliente até 1 (dois checks azuis)', l_obj.get_object('leitura').get_number('lidaAte') >= 1);
+
+    como('TESTE_CHAT2_CARLA');
+    confere('caixa comum: Bruno leu, a não lida some para Carla',
+        achar(json_array_t(pkg_ecloud_chat.conversas_json('CLIENTES')), 'id', l_cnv).get_number('naoLidas') = 0);
+    l_obj := json_object_t(pkg_ecloud_chat.sincronizar(l_cnv, 0, 'S'));
+    select count(*) into l_qtd from chat_participante where conversa_id = l_cnv and usuario_id = l_carla and lado = 'EQUIPE';
+    confere('Carla abre a conversa e entra como participante', l_qtd = 1);
+    l_n := pkg_ecloud_chat.enviar(l_cnv, 'Recebemos, obrigada!');
+
+    como('TESTE_CHAT2_PORTAL');
+    confere('portal: 1 não lida (resposta da Carla)', pkg_ecloud_chat.nao_lidas = 1);
+    l_obj := json_object_t(pkg_ecloud_chat.sincronizar(l_cnv, 2, 'S'));
+    confere('portal: recebe a resposta da Carla',
+        treat(l_obj.get_array('mensagens').get(0) as json_object_t).get_string('autor') = 'Carla Dias');
+    confere('portal: mensagem dele lida pela equipe (até 3)', l_obj.get_object('leitura').get_number('lidaAte') = 3);
+
+    como('TESTE_CHAT2_BETO');
+    confere('outro escritório não abre o cliente de A (ORA-20223)',
+        espera_erro('declare n number; begin n := pkg_ecloud_chat.abrir_cliente(' || l_cli_a || '); end;', -20223));
+    confere('outro escritório não lê a conversa do cliente (ORA-20220)',
+        espera_erro('declare c clob; begin c := pkg_ecloud_chat.mensagens_json(' || l_cnv || '); end;', -20220));
+    confere('outro escritório não vê clientes de A', json_array_t(pkg_ecloud_chat.clientes_json).get_size = 0);
+
+    ----------------------------------------------------------------------------
+    -- Excluir conversa para todos
+    ----------------------------------------------------------------------------
+    como('TESTE_CHAT2_BRUNO');
+    confere('contador não exclui a conversa do cliente (ORA-20220)',
+        espera_erro('begin pkg_ecloud_chat.excluir_conversa(' || l_cnv || '); end;', -20220));
+    l_dir3 := pkg_ecloud_chat.abrir_direta(l_carla);
+    l_n    := pkg_ecloud_chat.enviar(l_dir3, 'Oi Carla');
+
+    como('TESTE_CHAT2_CARLA');
+    confere('membro não exclui o grupo (ORA-20220)',
+        espera_erro('begin pkg_ecloud_chat.excluir_conversa(' || l_grp || '); end;', -20220));
+    confere('quem não participa não exclui a direta alheia (ORA-20220)',
+        espera_erro('begin pkg_ecloud_chat.excluir_conversa(' || l_dir || '); end;', -20220));
+    pkg_ecloud_chat.excluir_conversa(l_dir3);
+    confere('depois de excluir, o contexto volta a ser o da Carla',
+        pkg_ecloud_ctx.usuario_id = l_carla and not nvl(pkg_ecloud_ctx.is_sistema, false));
+
+    como('TESTE_CHAT2_BRUNO');
+    pkg_ecloud_chat.excluir_conversa(l_grp);   -- Bruno virou ADMIN quando a Ana saiu
+
+    como('TESTE_CHAT2_ANA');
+    pkg_ecloud_chat.excluir_conversa(l_cnv);   -- administradora do escritório
+
+    pkg_ecloud_ctx.definir_contexto_sistema(l_esc_a);
+    select count(*) into l_qtd from chat_conversa where conversa_id in (l_dir3, l_grp, l_cnv);
+    confere('direta, grupo e conversa do cliente excluídos', l_qtd = 0);
+    select count(*) into l_qtd from chat_mensagem where conversa_id in (l_dir3, l_grp, l_cnv);
+    confere('mensagens das conversas excluídas somem', l_qtd = 0);
+    select count(*) into l_qtd from chat_participante where conversa_id in (l_dir3, l_grp, l_cnv);
+    confere('participantes das conversas excluídas somem', l_qtd = 0);
+    select count(*) into l_qtd from chat_anexo where conversa_id = l_cnv;
+    confere('anexos da conversa do cliente somem', l_qtd = 0);
+    select count(*) into l_qtd from chat_conversa where conversa_id = l_dir;
+    confere('a outra direta continua lá', l_qtd = 1);
+
+    -- portal: sem conversa, minha_conversa cria uma nova
+    como('TESTE_CHAT2_PORTAL');
+    l_cnv2 := pkg_ecloud_chat.minha_conversa;
+    select count(*) into l_qtd from chat_conversa where conversa_id = l_cnv2 and tipo = 'CLIENTE' and cliente_id = l_cli_a;
+    confere('portal cria a conversa do cliente', l_cnv2 <> l_cnv and l_qtd = 1);
+    select count(*) into l_qtd from chat_participante where conversa_id = l_cnv2 and usuario_id = l_portal and lado = 'CLIENTE';
+    confere('portal entra como participante da conversa nova', l_qtd = 1);
+    confere('portal chama minha_conversa de novo e recebe a mesma', pkg_ecloud_chat.minha_conversa = l_cnv2);
 
     ----------------------------------------------------------------------------
     -- Limpeza de anexos pendentes (job)
