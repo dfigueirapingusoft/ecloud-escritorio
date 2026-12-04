@@ -1172,7 +1172,7 @@ as
                        'cnpj'       value cnpj,
                        'conversaId' value conversa_id,
                        'pessoas'    value pessoas,
-                       'online'     value online
+                       'online'     value cliente_online
                        absent on null returning clob)
                    order by razao_social, cliente_id
                    returning clob)
@@ -1183,13 +1183,14 @@ as
                          where u.cliente_id = cl.cliente_id
                            and u.perfil = 'CLIENTE'
                            and u.ativo = 'S') as pessoas,
+                       -- alias não pode ser ONLINE: palavra reservada no 23ai/26ai (ORA-00936)
                        (select case when count(*) > 0 then 'S' else 'N' end
                           from usuario u
                           join chat_presenca pr on pr.usuario_id = u.usuario_id
                          where u.cliente_id = cl.cliente_id
                            and u.perfil = 'CLIENTE'
                            and u.ativo = 'S'
-                           and pr.ultimo_sinal_em > systimestamp - numtodsinterval(c_online_segundos, 'SECOND')) as online
+                           and pr.ultimo_sinal_em > systimestamp - numtodsinterval(c_online_segundos, 'SECOND')) as cliente_online
                   from cliente cl
                   left join chat_conversa c on c.cliente_id = cl.cliente_id
                  where cl.escritorio_id = pkg_ecloud_ctx.escritorio_id

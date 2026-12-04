@@ -10,6 +10,10 @@
 -- Resultado esperado: todas as linhas "OK" e "fase1_vpd: SUCESSO".
 --------------------------------------------------------------------------------
 set serveroutput on
+-- Outro script rodado antes na mesma sessão pode deixar a transação aberta
+-- (ROLLBACK TO SAVEPOINT não a encerra) e o ALTER SESSION de DML paralelo
+-- daria ORA-12841: encerra antes (desfaz só o que ficou pendente).
+rollback;
 -- ADB: sem paralelismo nesta sessão (nos serviços _high/_medium a sessão pode
 -- ficar parada em "resmgr:pq queued"; o ideal é o serviço _tp).
 alter session disable parallel query;

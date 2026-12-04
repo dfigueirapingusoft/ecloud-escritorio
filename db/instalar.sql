@@ -16,6 +16,9 @@ set serveroutput on
 -- sessão parada assim também prende os triggers e faz a rodada seguinte
 -- falhar com ORA-04021. A instalação não precisa de paralelismo: desliga.
 -- O ideal é conectar pelo serviço _tp (docs/03-deploy.md).
+-- Transação aberta de um script anterior na mesma sessão daria ORA-12841
+-- no ALTER SESSION de DML paralelo: encerra antes.
+rollback;
 alter session disable parallel query;
 alter session disable parallel dml;
 alter session disable parallel ddl;

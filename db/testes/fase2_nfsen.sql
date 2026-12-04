@@ -15,6 +15,10 @@
 -- A integração real com a homologação da Focus fica em fase2_nfsen_integracao.sql.
 --------------------------------------------------------------------------------
 set serveroutput on size unlimited
+-- Outro script rodado antes na mesma sessão pode deixar a transação aberta
+-- (ROLLBACK TO SAVEPOINT não a encerra) e o ALTER SESSION de DML paralelo
+-- daria ORA-12841: encerra antes (desfaz só o que ficou pendente).
+rollback;
 -- ADB: sem paralelismo nesta sessão (nos serviços _high/_medium a sessão pode
 -- ficar parada em "resmgr:pq queued"; o ideal é o serviço _tp).
 alter session disable parallel query;
