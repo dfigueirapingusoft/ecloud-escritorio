@@ -101,7 +101,7 @@ appProcess chat-sincronizar (
         point: ajaxCallback
     }
     security {
-        authorizationScheme: @equipe-escritorio
+        authorizationScheme: @chat
     }
     comments {
         comments: Polling do chat interno e do selo de não lidas (PKG_ECLOUD_CHAT.SINCRONIZAR).
@@ -155,7 +155,7 @@ appProcess chat-enviar (
         point: ajaxCallback
     }
     security {
-        authorizationScheme: @equipe-escritorio
+        authorizationScheme: @chat
     }
     comments {
         comments: Envio de mensagem do chat interno (PKG_ECLOUD_CHAT.ENVIAR).
@@ -203,7 +203,7 @@ appProcess chat-anexo (
         point: ajaxCallback
     }
     security {
-        authorizationScheme: @equipe-escritorio
+        authorizationScheme: @chat
     }
     comments {
         comments: Upload de anexo do chat interno (PKG_ECLOUD_CHAT.RECEBER_ANEXO).
@@ -230,6 +230,12 @@ appProcess chat-acao (
             --   EDITAR          x02 mensagem, p_clob_01 texto
             --   APAGAR          x02 mensagem
             --   DESCARTAR_ANEXO x02 anexo
+            --   CLIENTES        x02 busca                      -> {"clientes": [...]}
+            --   ABRIR_CLIENTE   x02 cliente                    -> {"conversaId": n}
+            --   EXCLUIR         x02 conversa (exclui para todos)
+            --   MINHA_CONVERSA  (portal)                       -> {"conversaId": n}
+            -- O portal (perfil CLIENTE) também chama estes callbacks; o pacote só o
+            -- deixa na conversa do próprio cliente (o resto devolve -20220).
             -- Resposta {"ok": true, ...} ou {"erro": "..."}.
             declare
                 l_acao  varchar2(30) := upper(apex_application.g_x01);
@@ -278,6 +284,14 @@ appProcess chat-acao (
                         pkg_ecloud_chat.apagar(l_n2);
                     when 'DESCARTAR_ANEXO' then
                         pkg_ecloud_chat.descartar_anexo(l_n2);
+                    when 'CLIENTES' then
+                        l_resp.put('clientes', json_array_t(pkg_ecloud_chat.clientes_json(substr(apex_application.g_x02, 1, 100))));
+                    when 'ABRIR_CLIENTE' then
+                        l_resp.put('conversaId', pkg_ecloud_chat.abrir_cliente(l_n2));
+                    when 'EXCLUIR' then
+                        pkg_ecloud_chat.excluir_conversa(l_n2);
+                    when 'MINHA_CONVERSA' then
+                        l_resp.put('conversaId', pkg_ecloud_chat.minha_conversa);
                     else
                         raise_application_error(-20221, 'Ação desconhecida no chat: ' || substr(l_acao, 1, 30));
                 end case;
@@ -303,9 +317,9 @@ appProcess chat-acao (
         point: ajaxCallback
     }
     security {
-        authorizationScheme: @equipe-escritorio
+        authorizationScheme: @chat
     }
     comments {
-        comments: Conversas, grupos, edição, exclusão e mensagens antigas do chat interno (PKG_ECLOUD_CHAT).
+        comments: Conversas, grupos, clientes, edição, exclusão e mensagens antigas do chat (PKG_ECLOUD_CHAT).
     }
 )

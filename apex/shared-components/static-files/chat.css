@@ -1,5 +1,5 @@
 /*
- * Ecloud - chat interno (página 150). Paleta Ecloud (variáveis --ec-* de app.css):
+ * Ecloud - chat do escritório (página 150; portal na 136). Paleta Ecloud (variáveis --ec-* de app.css):
  * lista de conversas à esquerda e conversa à direita; no celular, uma de cada vez.
  */
 .ec-chat {
@@ -143,6 +143,13 @@
     cursor: pointer;
 }
 
+/* ".ec-chat button { font: inherit }" apagava o tamanho; com quatro filtros
+   ("Clientes") eles quebravam a linha na lista */
+.ec-chat .ec-chat-filtro {
+    font-size: .8125rem;
+    white-space: nowrap;
+}
+
 .ec-chat-filtro[aria-selected="true"] {
     border-color: var(--ec-brand-strong, #1f6fe5);
     background: var(--ec-brand-strong, #1f6fe5);
@@ -182,6 +189,12 @@
 
 .ec-chat-pessoa.is-estatica {
     cursor: default;
+}
+
+/* cliente sem ninguém no portal ("Nova conversa > Cliente") */
+.ec-chat-pessoa.is-desabilitada {
+    opacity: .55;
+    cursor: not-allowed;
 }
 
 .ec-chat-item:hover,
@@ -894,6 +907,17 @@ button.ec-chat-pessoa:focus-visible {
     padding: .75rem 1.25rem 1rem;
 }
 
+/* ---------- Portal do cliente (página 136): uma conversa só ---------- */
+.ec-chat--portal {
+    grid-template-columns: 1fr;
+}
+
+.ec-chat--portal .ec-chat-conversas,
+.ec-chat--portal .ec-chat-voltar,
+.ec-chat--portal .ec-chat-vazio .t-Button {
+    display: none !important;
+}
+
 /* ---------- Celular: uma coluna de cada vez ---------- */
 @media (max-width: 768px) {
     .ec-chat {
@@ -911,7 +935,8 @@ button.ec-chat-pessoa:focus-visible {
         display: none;
     }
 
-    .ec-chat--aberta .ec-chat-direita {
+    .ec-chat--aberta .ec-chat-direita,
+    .ec-chat--portal .ec-chat-direita {
         display: flex;
     }
 

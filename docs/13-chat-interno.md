@@ -239,7 +239,8 @@ Erros do chat: `-20220` sem permissão, `-20221` alteração não permitida,
 | Selo no menu | `p00000-global-page.apx` + `chat-selo.js` (app inteiro) | Polling de 20 s fora da página 150; selo no item **Chat** e "(3)" no título da aba |
 | Cargo | página 13 | Campo `P13_CARGO` |
 
-* Os quatro callbacks levam a autorização `equipe-escritorio` e respondem
+* Os quatro callbacks levam a autorização `chat` (até 04/12/2026 era
+  `equipe-escritorio`; o portal entrou na fase 3 da seção 12) e respondem
   `{"erro": "..."}` em vez de levantar erro: os `-20220` a `-20225` vão com a
   mensagem do pacote; o resto vai só para o debug do APEX.
 * O `chat.js` reaproveita o nó de cada mensagem já desenhada (imagem não é
@@ -322,8 +323,14 @@ Fases:
    nas rotinas de mensagem, participação automática da equipe, checks e não
    lidas por lado, lista com o nome do cliente, `CLIENTES_JSON`,
    `ABRIR_CLIENTE`, `MINHA_CONVERSA` e `EXCLUIR_CONVERSA`.
-3. Telas: filtro **Clientes**, "Nova conversa > Cliente" e "Excluir
-   conversa" na página 150;
-   página 136 **Mensagens** no portal (entra na lista da autorização
-   `usuario-cadastrado`), com o selo no menu do portal.
+3. **Telas** (feita): filtro **Clientes**, "Nova conversa > Cliente" (cliente
+   sem ninguém no portal aparece desabilitado) e "Excluir conversa" na página
+   150 (o item só aparece para quem pode: admin do grupo, as duas pessoas da
+   direta, perfil Administrador na conversa do cliente); página 136
+   **Mensagens** no portal (`data-modo="portal"`: sem lista, título = nome do
+   escritório, abre pelo `MINHA_CONVERSA`); selo no item **Mensagens** do menu
+   do portal. Os callbacks `CHAT_*`, a página 151 e o marcador do selo passam a
+   usar a autorização `chat` (equipe ou portal com login, nunca o link
+   mágico); `usuario-cadastrado` inclui 136 e 151. `CHAT_ACAO` ganhou
+   CLIENTES, ABRIR_CLIENTE, EXCLUIR e MINHA_CONVERSA.
 4. Deploy, com pedido e ambiente informados.

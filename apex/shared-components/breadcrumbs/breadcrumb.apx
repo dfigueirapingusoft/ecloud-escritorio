@@ -591,6 +591,19 @@ breadcrumb breadcrumb (
         }
     )
 
+    entry mensagens (
+        name: Mensagens
+        pageNumber: 136
+        execution {
+            sequence: 10
+        }
+        link {
+            target: {
+                page: 136
+            }
+        }
+    )
+
     entry minhas-notificacoes (
         name: Minhas notificações
         pageNumber: 135

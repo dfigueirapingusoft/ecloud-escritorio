@@ -175,8 +175,8 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   `FN_ESCRITORIO` já nasce fechada; função de política nova precisa tratar `pkg_ecloud_ctx.is_portal`). Arquivos na pasta privada
   `protocolos/` do Worker de mídia, download só por link assinado (`POST /links`).
   Telas: 120-124 (escritório), 130-132 e 135 (portal), 133/134 públicas (link); a autorização
-  `usuario-cadastrado` só deixa o perfil CLIENTE nas páginas 1, 113, 130-132 e 135 (página nova do
-  portal entra nessa lista) e `equipe-escritorio` fecha o resto. Linha do tempo pronta do banco
+  `usuario-cadastrado` só deixa o perfil CLIENTE nas páginas 1, 113, 130-132, 135, 136 e 151 (página nova
+  do portal entra nessa lista) e `equipe-escritorio` fecha o resto. Linha do tempo pronta do banco
   (`pkg_ecloud_protocolo.linha_do_tempo_html`); botões pela função `pode()`.
   Pacotes que trocam para o contexto de sistema (HTTP, fila) voltam com `pkg_ecloud_ctx.guardar`/
   `restaurar` (refaz também o contexto LINK); simulação de testes só com `p_escritorio_id` na fila.
@@ -191,15 +191,15 @@ python3 tools/verificar_sql_apex.py /tmp/v.sql && sql ECLOUD@base @/tmp/v.sql
   banking só com Authorization Code (sem client credentials, sem mTLS); **um app do Ecloud (plataforma)**, cada
   escritório autoriza pelo "Conectar BTG" (decisão do Daniel em 01/12/2026). C6: portal bloqueia acesso
   automatizado, falta documentação.
-* Chat interno (`docs/13-chat-interno.md`): só a equipe (perfil CLIENTE e link mágico ficam de fora); tempo real
+* Chat (`docs/13-chat-interno.md`): equipe nas internas; o portal só na conversa do próprio cliente (link mágico fora); tempo real
   por polling AJAX (3 s com a conversa aberta, 20 s nas outras páginas), decisão do Daniel em 03/12/2026. VPD
   `FN_CHAT`: conversa só para quem está em `CHAT_CONVERSA.MEMBROS` (`:id:id:`, mantido pelo trigger composto de
   `CHAT_PARTICIPANTE`; as outras tabelas consultam a conversa, sem ciclo de políticas); nem admin lê conversa alheia.
   Ordem por `SEQ` por conversa (trigger trava a conversa), nunca por identidade. Na criação o criador entra primeiro;
   sair do grupo é no contexto de sistema do escritório. Anexos em BLOB (10 MiB, 5 por mensagem). `SINCRONIZAR` não
   faz commit (o APEX grava ao fim da chamada AJAX). `MEMBROS` é `VARCHAR2(4000 BYTE)`: com `MAX_STRING_SIZE = EXTENDED`
-  (ADB) coluna `4000 CHAR` vira LOB e `RETURNING` com trigger deu ORA-22275. App: página 150 (`chat.js`), 151
-  (download), callbacks `CHAT_SINCRONIZAR`/`CHAT_ENVIAR`/`CHAT_ANEXO`/`CHAT_ACAO` (respondem `{"erro"}`), selo pelo
+  (ADB) coluna `4000 CHAR` vira LOB e `RETURNING` com trigger deu ORA-22275. App: página 150 (`chat.js`), 136 (portal,
+  `data-modo="portal"`), 151 (download; autorização `chat` = equipe ou portal, sem link mágico), callbacks `CHAT_SINCRONIZAR`/`CHAT_ENVIAR`/`CHAT_ANEXO`/`CHAT_ACAO` (respondem `{"erro"}`), selo pelo
   `chat-selo.js` (app inteiro) com o marcador `#ecChatSelo` da página 0. Conversa com cliente (tipo `CLIENTE`, uma por
   cliente, seção 12 do doc): toda a equipe vê e responde (caixa comum, decisão do Daniel em 04/12/2026), o portal vê só a
   do próprio cliente, o link mágico nada; `AUTOR_NOME` na mensagem e `CHAT_PARTICIPANTE.LADO` porque o portal não lê

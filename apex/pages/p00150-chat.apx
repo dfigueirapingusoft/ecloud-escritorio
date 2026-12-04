@@ -32,7 +32,11 @@ page 150 (
                 -- CHAT_SINCRONIZAR, CHAT_ENVIAR, CHAT_ANEXO e CHAT_ACAO. Os limites vêm
                 -- das constantes de PKG_ECLOUD_CHAT; os links de anexo apontam para a
                 -- página 151 (999999999 é trocado pelo id do anexo no navegador).
+                -- data-admin: perfil Administrador (excluir a conversa de um cliente;
+                -- o pacote confere de novo).
                 return '<div id="ecChat" class="ec-chat"'
+                    || ' data-modo="equipe"'
+                    || ' data-admin="' || case when pkg_ecloud_ctx.tem_perfil('ADMINISTRADOR') then 'S' else 'N' end || '"'
                     || ' data-poll="' || pkg_ecloud_chat.c_poll_conversa_ms || '"'
                     || ' data-max-texto="' || pkg_ecloud_chat.c_max_texto || '"'
                     || ' data-max-anexo="' || pkg_ecloud_chat.c_max_anexo_bytes || '"'
