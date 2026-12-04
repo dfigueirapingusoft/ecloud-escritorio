@@ -515,6 +515,8 @@ as
         l_ext  varchar2(100);
         l_tam  number;
         l_id   number;
+        l_mime chat_anexo.mime_type%type;
+        l_sha  chat_anexo.sha256%type;
     begin
         if l_nome is null then
             raise_application_error(c_err_anexo, 'Arquivo sem nome.');
@@ -541,9 +543,11 @@ as
             l_nome := substr(l_nome, 1, 250 - length(l_ext)) || '.' || l_ext;
         end if;
 
+        -- função privada não entra em SQL (PLS-00231): calcula antes
+        l_mime := mime_da_extensao(l_ext);
+        l_sha  := rawtohex(dbms_crypto.hash(p_conteudo, dbms_crypto.hash_sh256));
         insert into chat_anexo (conversa_id, autor_usuario_id, nome_arquivo, mime_type, sha256, conteudo)
-        values (l_c.conversa_id, l_eu, l_nome, mime_da_extensao(l_ext),
-                rawtohex(dbms_crypto.hash(p_conteudo, dbms_crypto.hash_sh256)), p_conteudo)
+        values (l_c.conversa_id, l_eu, l_nome, l_mime, l_sha, p_conteudo)
         returning anexo_id into l_id;
         return l_id;
     end receber_anexo;
@@ -569,6 +573,7 @@ as
         l_eu     number := exigir_equipe;
         l_texto  clob := texto_limpo(p_texto);
         l_anexos apex_t_number;
+        l_qtd    pls_integer;
         l_ok     number;
         l_id     number;
     begin
@@ -584,6 +589,7 @@ as
         end if;
 
         l_anexos := lista_limpa(p_anexos, -1);
+        l_qtd    := l_anexos.count;   -- método de coleção não entra em SQL (ORA-00984)
         if l_anexos.count > c_max_anexos_msg then
             raise_application_error(c_err_limite, 'Mande no máximo ' || c_max_anexos_msg || ' arquivos por mensagem.');
         end if;
@@ -597,14 +603,14 @@ as
                and conversa_id = p_conversa_id
                and autor_usuario_id = l_eu
                and mensagem_id is null;
-            if l_ok <> l_anexos.count then
+            if l_ok <> l_qtd then
                 raise_application_error(c_err_anexo, 'Algum anexo não é seu, é de outra conversa ou já foi enviado.');
             end if;
         end if;
 
         begin
             insert into chat_mensagem (conversa_id, tipo, texto, qtd_anexos, ref_cliente)
-            values (p_conversa_id, 'TEXTO', l_texto, l_anexos.count, p_ref_cliente)
+            values (p_conversa_id, 'TEXTO', l_texto, l_qtd, p_ref_cliente)
             returning mensagem_id into l_id;
         exception
             when dup_val_on_index then
